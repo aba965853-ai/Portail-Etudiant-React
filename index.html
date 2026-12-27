@@ -15,6 +15,29 @@
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('ugb_portail_admin_state_v1');
+          var mode = 'system';
+          var highContrast = false;
+          var statusPatterns = false;
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed.themeMode === 'light' || parsed.themeMode === 'dark' || parsed.themeMode === 'system') {
+              mode = parsed.themeMode;
+            }
+            highContrast = Boolean(parsed.highContrast);
+            statusPatterns = Boolean(parsed.statusPatterns);
+          }
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var useDark = mode === 'dark' || (mode === 'system' && prefersDark);
+          document.documentElement.classList.toggle('dark', useDark);
+          document.documentElement.classList.toggle('high-contrast', highContrast);
+          document.documentElement.classList.toggle('status-patterns', statusPatterns);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

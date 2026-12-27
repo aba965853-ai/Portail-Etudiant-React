@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { INITIAL_STATE, DAY_ABBR } from '../data/seed';
 import type {
   Announcement,
@@ -6,16 +6,34 @@ import type {
   PortalState,
   ScheduleSlot,
   SlotStatus,
+  ThemeMode,
   ToastMessage,
 } from '../data/types';
 
 const STORAGE_KEY = 'ugb_portail_admin_state_v1';
+const CACHE_META_KEY = 'ugb_portail_cache_meta_v1';
+const OFFLINE_CACHE_NAME = 'ugb-portail-offline-v1';
+
+interface CacheMeta {
+  lastSyncedAt: string;
+  pendingChanges: number;
+}
 
 function loadInitialState(): PortalState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    const parsed = JSON.parse(raw) as Partial<PortalState>;
+    const parsed = JSON.parse(raw) as Partial<PortalState> & { darkMode?: boolean };
+    let themeMode: ThemeMode = 'system';
+    if (
+      parsed.themeMode === 'system' ||
+      parsed.themeMode === 'light' ||
+      parsed.themeMode === 'dark'
+    ) {
+      themeMode = parsed.themeMode;
+    } else if (typeof parsed.darkMode === 'boolean' && parsed.darkMode) {
+      themeMode = 'dark';
+    }
     return {
       slots: Array.isArray(parsed.slots) ? parsed.slots : INITIAL_STATE.slots,
       announcements: Array.isArray(parsed.announcements)
@@ -25,48 +43,242 @@ function loadInitialState(): PortalState {
         ? parsed.delegates
         : INITIAL_STATE.delegates,
       grades: Array.isArray(parsed.grades) ? parsed.grades : INITIAL_STATE.grades,
-      darkMode: Boolean(parsed.darkMode),
+      themeMode,
+      highContrast: Boolean(parsed.highContrast),
+      statusPatterns: Boolean(parsed.statusPatterns),
     };
   } catch {
     return INITIAL_STATE;
   }
 }
 
+function loadInitialCacheMeta(): CacheMeta {
+  try {
+    const raw = window.localStorage.getItem(CACHE_META_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CacheMeta>;
+      if (typeof parsed.lastSyncedAt === 'string') {
+        return {
+          lastSyncedAt: parsed.lastSyncedAt,
+          pendingChanges:
+            typeof parsed.pendingChanges === 'number' ? parsed.pendingChanges : 0,
+        };
+      }
+    }
+  } catch {
+    // Fallback to current timestamp
+  }
+  return {
+    lastSyncedAt: new Date().toISOString(),
+    pendingChanges: 0,
+  };
+}
+
+async function writeOfflineCacheSnapshots(state: PortalState, syncedAt: string): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const cache = await window.caches.open(OFFLINE_CACHE_NAME);
+    const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+    await Promise.all([
+      cache.put(
+        '/offline-cache/emploi-du-temps.json',
+        new Response(JSON.stringify({ syncedAt, slots: state.slots }), { headers }),
+      ),
+      cache.put(
+        '/offline-cache/notes.json',
+        new Response(JSON.stringify({ syncedAt, grades: state.grades }), { headers }),
+      ),
+    ]);
+  } catch {
+    // Cache API may be unavailable in restricted contexts; localStorage remains active
+  }
+}
+
 export function usePortalStore() {
   const [state, setState] = useState<PortalState>(() => loadInitialState());
+  const [cacheMeta, setCacheMeta] = useState<CacheMeta>(() => loadInitialCacheMeta());
+  const [browserOnline, setBrowserOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
+  const [simulatedOffline, setSimulatedOffline] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const isOnline = browserOnline && !simulatedOffline;
+  const isDark =
+    state.themeMode === 'dark' ||
+    (state.themeMode === 'system' && systemPrefersDark);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  }, []);
+
+  // Persist portal state into localStorage and Cache API snapshot
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // Ignore quota errors in restricted browsing contexts
     }
-  }, [state]);
+    void writeOfflineCacheSnapshots(state, cacheMeta.lastSyncedAt);
+  }, [state, cacheMeta.lastSyncedAt]);
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (state.darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    try {
+      window.localStorage.setItem(CACHE_META_KEY, JSON.stringify(cacheMeta));
+    } catch {
+      // Ignore quota errors
     }
-  }, [state.darkMode]);
+  }, [cacheMeta]);
 
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+  // Listen to OS color scheme changes in real time
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      setSystemPrefersDark(e.matches);
+    };
+    setSystemPrefersDark(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => {
+      mq.removeEventListener('change', handleChange);
+    };
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, 'id'>) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-2), { ...toast, id }]);
-      window.setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4200);
-    },
-    [],
-  );
+  // Apply resolved dark class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+  }, [isDark]);
+
+  // Apply high-contrast and status-pattern accessibility classes on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('high-contrast', state.highContrast);
+  }, [state.highContrast]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('status-patterns', state.statusPatterns);
+  }, [state.statusPatterns]);
+
+  // Listen to real browser connectivity changes
+  useEffect(() => {
+    const handleOnline = () => {
+      setBrowserOnline(true);
+      setCacheMeta((prev) => ({
+        lastSyncedAt: new Date().toISOString(),
+        pendingChanges: 0,
+      }));
+      pushToast({
+        title: 'Connexion rétablie',
+        description: 'Emploi du temps et notes synchronisés dans le cache local.',
+        tone: 'success',
+      });
+    };
+
+    const handleOffline = () => {
+      setBrowserOnline(false);
+      pushToast({
+        title: 'Mode hors ligne activé',
+        description:
+          'Vos créneaux et vos notes restent consultables depuis le cache local.',
+        tone: 'warning',
+      });
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [pushToast]);
+
+  const recordDataMutation = useCallback(() => {
+    if (browserOnline && !simulatedOffline) {
+      setCacheMeta({
+        lastSyncedAt: new Date().toISOString(),
+        pendingChanges: 0,
+      });
+    } else {
+      setCacheMeta((prev) => ({
+        ...prev,
+        pendingChanges: prev.pendingChanges + 1,
+      }));
+    }
+  }, [browserOnline, simulatedOffline]);
+
+  const syncNow = useCallback(() => {
+    if (isSyncing) return;
+    if (!isOnline) {
+      pushToast({
+        title: 'Synchronisation impossible hors ligne',
+        description:
+          'Les données affichées proviennent du cache local. Reconnectez-vous pour synchroniser.',
+        tone: 'warning',
+      });
+      return;
+    }
+    setIsSyncing(true);
+    window.setTimeout(() => {
+      const nowIso = new Date().toISOString();
+      void writeOfflineCacheSnapshots(state, nowIso);
+      setCacheMeta({
+        lastSyncedAt: nowIso,
+        pendingChanges: 0,
+      });
+      setIsSyncing(false);
+      pushToast({
+        title: 'Cache local synchronisé',
+        description: `${state.slots.length} créneaux et ${state.grades.length} notes prêts hors ligne.`,
+        tone: 'success',
+      });
+    }, 550);
+  }, [isOnline, isSyncing, state, pushToast]);
+
+  const toggleSimulatedOffline = useCallback(() => {
+    setSimulatedOffline((prev) => {
+      const next = !prev;
+      if (next) {
+        pushToast({
+          title: 'Simulation hors ligne activée',
+          description:
+            'Consultation de l’emploi du temps et des notes via le cache local.',
+          tone: 'warning',
+        });
+      } else if (browserOnline) {
+        setCacheMeta({
+          lastSyncedAt: new Date().toISOString(),
+          pendingChanges: 0,
+        });
+        pushToast({
+          title: 'Retour en ligne',
+          description: 'Les modifications locales en attente ont été synchronisées.',
+          tone: 'success',
+        });
+      }
+      return next;
+    });
+  }, [browserOnline, pushToast]);
+
+  const cacheSizeKb = useMemo(() => {
+    try {
+      const bytes = new Blob([JSON.stringify(state)]).size;
+      return Math.max(0.1, Math.round((bytes / 1024) * 10) / 10);
+    } catch {
+      return 0;
+    }
+  }, [state]);
 
   const upsertSlotAndNotify = useCallback(
     (slotInput: Omit<ScheduleSlot, 'id' | 'updatedAt'>, existingId?: string) => {
@@ -130,15 +342,21 @@ export function usePortalStore() {
         };
       });
 
+      recordDataMutation();
+
       pushToast({
         title: existingId ? 'Créneau mis à jour et notifié' : 'Nouveau créneau planifié',
-        description: `${slotInput.courseCode} (${DAY_ABBR[slotInput.day]} • ${slotInput.timeRange}) — Notification envoyée aux étudiants.`,
-        tone: slotInput.status === 'Annulé' ? 'warning' : 'success',
+        description: `${slotInput.courseCode} (${DAY_ABBR[slotInput.day]} • ${slotInput.timeRange}) — ${
+          isOnline
+            ? 'Notification envoyée aux étudiants.'
+            : 'Enregistré dans le cache local (en attente de synchro).'
+        }`,
+        tone: slotInput.status === 'Annulé' || !isOnline ? 'warning' : 'success',
       });
 
       return savedSlot;
     },
-    [pushToast],
+    [pushToast, recordDataMutation, isOnline],
   );
 
   const deleteSlot = useCallback(
@@ -147,13 +365,16 @@ export function usePortalStore() {
         ...prev,
         slots: prev.slots.filter((s) => s.id !== id),
       }));
+      recordDataMutation();
       pushToast({
         title: 'Créneau retiré',
-        description: 'Le créneau a été supprimé du planning hebdomadaire.',
+        description: isOnline
+          ? 'Le créneau a été supprimé du planning hebdomadaire.'
+          : 'Suppression enregistrée localement (en attente de synchro).',
         tone: 'info',
       });
     },
-    [pushToast],
+    [pushToast, recordDataMutation, isOnline],
   );
 
   const markAnnouncementRead = useCallback((id: string) => {
@@ -177,7 +398,11 @@ export function usePortalStore() {
   }, [pushToast]);
 
   const submitAnnouncement = useCallback(
-    (payload: Pick<Announcement, 'title' | 'body' | 'category' | 'author'> & { publishNow?: boolean }) => {
+    (
+      payload: Pick<Announcement, 'title' | 'body' | 'category' | 'author'> & {
+        publishNow?: boolean;
+      },
+    ) => {
       const now = `À l'instant • ${new Date().toLocaleTimeString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
@@ -197,13 +422,14 @@ export function usePortalStore() {
         ...prev,
         announcements: [newAnn, ...prev.announcements],
       }));
+      recordDataMutation();
       pushToast({
         title: payload.publishNow ? 'Annonce publiée' : 'Annonce soumise à modération',
         description: payload.title,
         tone: 'success',
       });
     },
-    [pushToast],
+    [pushToast, recordDataMutation],
   );
 
   const moderateAnnouncement = useCallback(
@@ -216,12 +442,14 @@ export function usePortalStore() {
             : a,
         ),
       }));
+      recordDataMutation();
       pushToast({
-        title: decision === 'published' ? 'Annonce publiée aux étudiants' : 'Annonce refusée',
+        title:
+          decision === 'published' ? 'Annonce publiée aux étudiants' : 'Annonce refusée',
         tone: decision === 'published' ? 'success' : 'warning',
       });
     },
-    [pushToast],
+    [pushToast, recordDataMutation],
   );
 
   const updateDelegateStatus = useCallback(
@@ -230,12 +458,13 @@ export function usePortalStore() {
         ...prev,
         delegates: prev.delegates.map((d) => (d.id === id ? { ...d, status } : d)),
       }));
+      recordDataMutation();
       pushToast({
         title: `Statut mis à jour : ${status}`,
         tone: status === 'Validé' ? 'success' : status === 'Refusé' ? 'warning' : 'info',
       });
     },
-    [pushToast],
+    [pushToast, recordDataMutation],
   );
 
   const updateGrade = useCallback(
@@ -246,20 +475,72 @@ export function usePortalStore() {
           g.id === id ? { ...g, cc, exam, published } : g,
         ),
       }));
+      recordDataMutation();
       pushToast({
         title: published ? 'Note enregistrée et publiée' : 'Brouillon de note sauvegardé',
-        tone: 'success',
+        description: !isOnline
+          ? 'Sauvegardée dans le cache local (en attente de synchro).'
+          : undefined,
+        tone: !isOnline ? 'warning' : 'success',
+      });
+    },
+    [pushToast, recordDataMutation, isOnline],
+  );
+
+  const setThemeMode = useCallback(
+    (mode: ThemeMode) => {
+      setState((prev) => ({ ...prev, themeMode: mode }));
+      const label =
+        mode === 'system'
+          ? 'Automatique (système)'
+          : mode === 'dark'
+            ? 'Thème sombre'
+            : 'Thème clair';
+      pushToast({
+        title: `Apparence : ${label}`,
+        tone: 'info',
       });
     },
     [pushToast],
   );
 
-  const toggleDarkMode = useCallback(() => {
-    setState((prev) => ({ ...prev, darkMode: !prev.darkMode }));
-  }, []);
+  const toggleHighContrast = useCallback(() => {
+    setState((prev) => {
+      const next = !prev.highContrast;
+      pushToast({
+        title: next
+          ? 'Mode contraste élevé activé'
+          : 'Mode contraste élevé désactivé',
+        tone: 'info',
+      });
+      return { ...prev, highContrast: next };
+    });
+  }, [pushToast]);
+
+  const toggleStatusPatterns = useCallback(() => {
+    setState((prev) => {
+      const next = !prev.statusPatterns;
+      pushToast({
+        title: next
+          ? 'Motifs texturés de statut activés'
+          : 'Motifs texturés de statut désactivés',
+        tone: 'info',
+      });
+      return { ...prev, statusPatterns: next };
+    });
+  }, [pushToast]);
 
   const resetDemoData = useCallback(() => {
-    setState((prev) => ({ ...INITIAL_STATE, darkMode: prev.darkMode }));
+    setState((prev) => ({
+      ...INITIAL_STATE,
+      themeMode: prev.themeMode,
+      highContrast: prev.highContrast,
+      statusPatterns: prev.statusPatterns,
+    }));
+    setCacheMeta({
+      lastSyncedAt: new Date().toISOString(),
+      pendingChanges: 0,
+    });
     pushToast({
       title: 'Données réinitialisées',
       description: 'Le jeu de données UGB initial a été restauré.',
@@ -275,6 +556,21 @@ export function usePortalStore() {
     state,
     toasts,
     unreadCount,
+    systemPrefersDark,
+    isDark,
+    syncStatus: {
+      isOnline,
+      browserOnline,
+      simulatedOffline,
+      isSyncing,
+      lastSyncedAt: cacheMeta.lastSyncedAt,
+      pendingChanges: cacheMeta.pendingChanges,
+      cacheSizeKb,
+      cachedSlotsCount: state.slots.length,
+      cachedGradesCount: state.grades.length,
+    },
+    syncNow,
+    toggleSimulatedOffline,
     dismissToast,
     pushToast,
     upsertSlotAndNotify,
@@ -285,7 +581,9 @@ export function usePortalStore() {
     moderateAnnouncement,
     updateDelegateStatus,
     updateGrade,
-    toggleDarkMode,
+    setThemeMode,
+    toggleHighContrast,
+    toggleStatusPatterns,
     resetDemoData,
   };
 }

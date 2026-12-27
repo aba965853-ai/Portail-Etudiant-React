@@ -77,12 +77,16 @@ export interface StudentGrade {
   published: boolean;
 }
 
+export type ThemeMode = 'system' | 'light' | 'dark';
+
 export interface PortalState {
   slots: ScheduleSlot[];
   announcements: Announcement[];
   delegates: DelegateRequest[];
   grades: StudentGrade[];
-  darkMode: boolean;
+  themeMode: ThemeMode;
+  highContrast: boolean;
+  statusPatterns: boolean;
 }
 
 export interface ToastMessage {

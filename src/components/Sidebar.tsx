@@ -153,13 +153,13 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block w-64 shrink-0 min-h-screen sticky top-0 h-screen">
+      <aside className="hidden lg:block print:hidden w-64 shrink-0 min-h-screen sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex"
+          className="fixed inset-0 z-50 lg:hidden print:hidden flex"
           role="dialog"
           aria-modal="true"
           aria-label="Menu de navigation"

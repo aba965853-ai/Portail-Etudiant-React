@@ -96,6 +96,33 @@ export const ROOM_POOL: string[] = [
   'Salle C-105',
 ];
 
+export interface RoomLocationInfo {
+  zone: string;
+  capacity: string;
+  kind: 'Amphi' | 'TD' | 'Labo';
+}
+
+export const ROOM_LOCATIONS: Record<string, RoomLocationInfo> = {
+  'Amphi Madior Diouf': { zone: 'Bâtiment Central • Rez-de-chaussée', capacity: '350 places', kind: 'Amphi' },
+  'Amphi 1 Sanar': { zone: 'Complexe Amphithéâtres • Aile Nord', capacity: '400 places', kind: 'Amphi' },
+  'Amphi 2 Sanar': { zone: 'Complexe Amphithéâtres • Aile Sud', capacity: '300 places', kind: 'Amphi' },
+  'Amphi Cheikh Anta Diop': { zone: 'Esplanade Rectorat • Sanar', capacity: '500 places', kind: 'Amphi' },
+  'Salle TD-04': { zone: 'Bloc Pédagogique SAT • RDC', capacity: '60 places', kind: 'TD' },
+  'Salle TD-06': { zone: 'Bloc Pédagogique SAT • RDC', capacity: '60 places', kind: 'TD' },
+  'Salle TD-08': { zone: 'Bloc Pédagogique SAT • Étage 1', capacity: '55 places', kind: 'TD' },
+  'Salle TD-10': { zone: 'Bloc Pédagogique SAT • Étage 1', capacity: '55 places', kind: 'TD' },
+  'Salle TD-12': { zone: 'Pôle TD Sanar • Étage 2', capacity: '50 places', kind: 'TD' },
+  'Salle TD-14': { zone: 'Pôle TD Sanar • Étage 2', capacity: '60 places', kind: 'TD' },
+  'Salle TD-16': { zone: 'Pôle TD Sanar • Étage 2', capacity: '50 places', kind: 'TD' },
+  'Labo Info-01': { zone: 'Pavillon Informatique • Aile Est', capacity: '36 postes', kind: 'Labo' },
+  'Labo Info-02': { zone: 'Pavillon Informatique • Aile Est', capacity: '40 postes', kind: 'Labo' },
+  'Labo Info-03': { zone: 'Pavillon Informatique • Aile Ouest', capacity: '32 postes', kind: 'Labo' },
+  'Labo Réseaux': { zone: 'Pavillon Informatique • Étage 1', capacity: '28 postes', kind: 'Labo' },
+  'Salle Séminaire SAT': { zone: 'Bâtiment UFR SAT • Étage 1', capacity: '45 places', kind: 'TD' },
+  'Salle C-102': { zone: 'Annexe C • RDC', capacity: '50 places', kind: 'TD' },
+  'Salle C-105': { zone: 'Annexe C • Étage 1', capacity: '50 places', kind: 'TD' },
+};
+
 export const INITIAL_SLOTS: ScheduleSlot[] = [
   {
     id: 'slot-1',
@@ -390,7 +417,9 @@ export const INITIAL_STATE: PortalState = {
   announcements: INITIAL_ANNOUNCEMENTS,
   delegates: INITIAL_DELEGATES,
   grades: INITIAL_GRADES,
-  darkMode: false,
+  themeMode: 'system',
+  highContrast: false,
+  statusPatterns: false,
 };
 
 // Base count representing other UFR SAT promotions (L1, L3, M1, M2) so KPI matches institutional scale

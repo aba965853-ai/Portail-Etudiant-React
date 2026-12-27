@@ -203,13 +203,18 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
                   </td>
                   <td className="px-gutter-md py-gutter-md">
                     <span
-                      className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${
+                      className={`inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm whitespace-nowrap ${
                         g.published
-                          ? 'bg-success-container text-on-success-container dark:bg-[#0B4622] dark:text-[#D7F3E0]'
-                          : 'bg-warning-container text-on-warning-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'
+                          ? 'status-pattern-success bg-success-container text-on-success-container dark:bg-[#0B4622] dark:text-[#D7F3E0]'
+                          : 'status-pattern-warning bg-warning-container text-on-warning-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container'
                       }`}
                     >
-                      {g.published ? 'Publiée' : 'Brouillon'}
+                      <Icon
+                        name={g.published ? 'check_circle' : 'edit_note'}
+                        size={13}
+                        className="pattern-icon"
+                      />
+                      <span>{g.published ? 'Publiée' : 'Brouillon'}</span>
                     </span>
                   </td>
                   <td className="px-gutter-lg py-gutter-md text-right">

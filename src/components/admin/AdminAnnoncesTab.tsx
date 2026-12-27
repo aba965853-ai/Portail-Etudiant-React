@@ -53,8 +53,9 @@ export function AdminAnnoncesTab({
           <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">
             En attente de modération
           </h2>
-          <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm tabular-nums">
-            {pending.length} à valider
+          <span className="status-pattern-warning inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm tabular-nums whitespace-nowrap">
+            <Icon name="schedule" size={13} className="pattern-icon" />
+            <span>{pending.length} à valider</span>
           </span>
         </div>
 
@@ -127,8 +128,9 @@ export function AdminAnnoncesTab({
                     {item.category} • {item.author} • {item.date}
                   </p>
                 </div>
-                <span className="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container dark:bg-[#0B4622] dark:text-[#D7F3E0] font-label text-label-sm shrink-0">
-                  Publiée
+                <span className="status-pattern-success inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container dark:bg-[#0B4622] dark:text-[#D7F3E0] font-label text-label-sm shrink-0 whitespace-nowrap">
+                  <Icon name="check_circle" size={13} className="pattern-icon" />
+                  <span>Publiée</span>
                 </span>
               </div>
             ))}

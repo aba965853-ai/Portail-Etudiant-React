@@ -3,14 +3,16 @@ import { AdminAnnoncesTab } from './components/admin/AdminAnnoncesTab';
 import { AdminCreneauxTab } from './components/admin/AdminCreneauxTab';
 import { AdminDeleguesTab } from './components/admin/AdminDeleguesTab';
 import { AdminNotesTab } from './components/admin/AdminNotesTab';
+import { GlobalSearch } from './components/GlobalSearch';
 import { Icon } from './components/Icon';
 import { Sidebar } from './components/Sidebar';
+import { SyncIndicator, formatSyncDateTime } from './components/SyncIndicator';
 import { ToastContainer } from './components/ToastContainer';
 import { AccueilView } from './components/views/AccueilView';
 import { AnnoncesView } from './components/views/AnnoncesView';
 import { DelegueView } from './components/views/DelegueView';
 import { EmploiView } from './components/views/EmploiView';
-import { NotesView } from './components/views/NotesView';
+import { NotesView, type NotesTab } from './components/views/NotesView';
 import { ProfilView } from './components/views/ProfilView';
 import type { AdminTab, NavSection } from './data/types';
 import { usePortalStore } from './store/usePortalStore';
@@ -86,6 +88,10 @@ export default function App() {
     state,
     toasts,
     unreadCount,
+    systemPrefersDark,
+    syncStatus,
+    syncNow,
+    toggleSimulatedOffline,
     dismissToast,
     pushToast,
     upsertSlotAndNotify,
@@ -96,12 +102,17 @@ export default function App() {
     moderateAnnouncement,
     updateDelegateStatus,
     updateGrade,
-    toggleDarkMode,
+    setThemeMode,
+    toggleHighContrast,
+    toggleStatusPatterns,
     resetDemoData,
   } = usePortalStore();
 
   const [activeSection, setActiveSection] = useState<NavSection>('admin');
   const [activeAdminTab, setActiveAdminTab] = useState<AdminTab>('creneaux');
+  const [notesInitialTab, setNotesInitialTab] = useState<NotesTab>('releve');
+  const [timetableSearch, setTimetableSearch] = useState<string>('');
+  const [announcementSearch, setAnnouncementSearch] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleNavigate = (section: NavSection, adminTab?: AdminTab) => {
@@ -109,6 +120,30 @@ export default function App() {
     if (adminTab) {
       setActiveAdminTab(adminTab);
     }
+    if (section === 'notes') {
+      setNotesInitialTab('releve');
+    }
+    if (section === 'emploi') {
+      setTimetableSearch('');
+    }
+    if (section === 'annonces') {
+      setAnnouncementSearch('');
+    }
+  };
+
+  const handleOpenSimulator = () => {
+    setNotesInitialTab('simulateur');
+    setActiveSection('notes');
+  };
+
+  const handleSelectCourseFromSearch = (query: string) => {
+    setTimetableSearch(query);
+    setActiveSection('emploi');
+  };
+
+  const handleSelectAnnouncementFromSearch = (query: string) => {
+    setAnnouncementSearch(query);
+    setActiveSection('annonces');
   };
 
   const baseHeader = HEADER_META[activeSection];
@@ -124,13 +159,13 @@ export default function App() {
       <Sidebar
         activeSection={activeSection}
         unreadAnnouncements={unreadCount}
-        onSelectSection={(sec) => setActiveSection(sec)}
+        onSelectSection={(sec) => handleNavigate(sec)}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg lg:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md lg:gap-gutter-lg">
+        <header className="sticky top-0 z-20 print:hidden bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg lg:px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md lg:gap-gutter-lg">
           <div className="flex items-center gap-gutter-md min-w-0">
             <button
               type="button"
@@ -150,15 +185,87 @@ export default function App() {
             </div>
           </div>
 
-          <span
-            role="status"
-            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm shrink-0 whitespace-nowrap"
-          >
-            {baseHeader.badge}
-          </span>
+          <div className="flex items-center gap-gutter-sm shrink-0">
+            <div className="hidden xl:block w-[280px]">
+              <GlobalSearch
+                slots={state.slots}
+                announcements={state.announcements}
+                onSelectCourse={handleSelectCourseFromSearch}
+                onSelectAnnouncement={handleSelectAnnouncementFromSearch}
+              />
+            </div>
+            <SyncIndicator
+              syncStatus={syncStatus}
+              onSyncNow={syncNow}
+              onToggleSimulatedOffline={toggleSimulatedOffline}
+            />
+            <span
+              role="status"
+              className="hidden md:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm shrink-0 whitespace-nowrap"
+            >
+              {baseHeader.badge}
+            </span>
+          </div>
         </header>
 
         <main className="flex-1 p-gutter-lg lg:p-gutter-xl max-w-[1200px] w-full mx-auto flex flex-col gap-gutter-xl">
+          {/* Official UGB Institutional Print Letterhead */}
+          <div className="hidden print:flex items-end justify-between gap-4 pb-3 border-b-2 border-[#8B1E1E]">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-md bg-[#8B1E1E] text-white flex items-center justify-center font-headline font-bold text-sm border-b-2 border-[#C9972C]">
+                UGB
+              </div>
+              <div>
+                <p className="font-headline font-bold text-base text-[#1F1F1F] leading-tight">
+                  Université Gaston Berger de Saint-Louis
+                </p>
+                <p className="font-body text-xs text-[#5C5C5C]">
+                  UFR Sciences Appliquées &amp; Technologie • Campus de Sanar
+                </p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="font-headline font-bold text-sm text-[#8B1E1E]">
+                {headerTitle}
+              </p>
+              <p className="font-mono text-[10px] text-[#5C5C5C]">
+                2025 - 2026 • Semestre 4 • Imprimé le{' '}
+                {new Date().toLocaleDateString('fr-FR')}
+              </p>
+            </div>
+          </div>
+
+          <div className="xl:hidden print:hidden w-full">
+            <GlobalSearch
+              slots={state.slots}
+              announcements={state.announcements}
+              onSelectCourse={handleSelectCourseFromSearch}
+              onSelectAnnouncement={handleSelectAnnouncementFromSearch}
+            />
+          </div>
+          {!syncStatus.isOnline && (
+            <div
+              role="status"
+              className="animate-surface-enter print:hidden flex flex-wrap items-center justify-between gap-gutter-md rounded-md border border-[#E9C98E] dark:border-dark-secondary bg-warning-container dark:bg-dark-secondary-container text-on-warning-container dark:text-dark-on-secondary-container px-gutter-lg py-gutter-sm"
+            >
+              <div className="flex items-center gap-gutter-sm min-w-0">
+                <Icon name="cloud_off" size={18} />
+                <p className="font-body text-body-md">
+                  <strong>Mode hors ligne</strong> — L&apos;emploi du temps et les notes sont consultables depuis le cache local (synchro : {formatSyncDateTime(syncStatus.lastSyncedAt)}).
+                  {syncStatus.simulatedOffline ? ' (Simulation active)' : ''}
+                </p>
+              </div>
+              {syncStatus.simulatedOffline && syncStatus.browserOnline && (
+                <button
+                  type="button"
+                  onClick={toggleSimulatedOffline}
+                  className="font-label text-label-md underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Repasser en ligne
+                </button>
+              )}
+            </div>
+          )}
           {activeSection === 'admin' && (
             <>
               <div className="flex items-center justify-between gap-gutter-md flex-wrap">
@@ -231,21 +338,49 @@ export default function App() {
             <AccueilView
               slots={state.slots}
               announcements={state.announcements}
+              grades={state.grades}
               unreadCount={unreadCount}
               onNavigate={handleNavigate}
+              onOpenSimulator={handleOpenSimulator}
+              onMarkRead={markAnnouncementRead}
+              onExport={(format, filename) =>
+                pushToast({
+                  title: `Relevé exporté en ${format}`,
+                  description: filename,
+                  tone: 'success',
+                })
+              }
             />
           )}
 
           {activeSection === 'emploi' && (
             <EmploiView
               slots={state.slots}
+              isOnline={syncStatus.isOnline}
+              lastSyncedAt={syncStatus.lastSyncedAt}
+              initialSearch={timetableSearch}
               onManageSlots={() => handleNavigate('admin', 'creneaux')}
+              onExport={(format, filename) =>
+                pushToast({
+                  title: `Emploi du temps exporté (${format})`,
+                  description: filename,
+                  tone: 'success',
+                })
+              }
+              onError={(message) =>
+                pushToast({
+                  title: 'Erreur d’export',
+                  description: message,
+                  tone: 'error',
+                })
+              }
             />
           )}
 
           {activeSection === 'annonces' && (
             <AnnoncesView
               announcements={state.announcements}
+              initialSearch={announcementSearch}
               onMarkRead={markAnnouncementRead}
               onMarkAllRead={markAllAnnouncementsRead}
             />
@@ -254,12 +389,18 @@ export default function App() {
           {activeSection === 'notes' && (
             <NotesView
               grades={state.grades}
+              initialTab={notesInitialTab}
+              isOnline={syncStatus.isOnline}
+              lastSyncedAt={syncStatus.lastSyncedAt}
               onExport={(format, filename) =>
                 pushToast({
                   title: `Relevé exporté en ${format}`,
                   description: filename,
                   tone: 'success',
                 })
+              }
+              onNotify={(title, description) =>
+                pushToast({ title, description, tone: 'info' })
               }
             />
           )}
@@ -273,11 +414,22 @@ export default function App() {
 
           {activeSection === 'profil' && (
             <ProfilView
-              darkMode={state.darkMode}
-              onToggleDarkMode={toggleDarkMode}
+              themeMode={state.themeMode}
+              systemPrefersDark={systemPrefersDark}
+              highContrast={state.highContrast}
+              statusPatterns={state.statusPatterns}
+              onChangeThemeMode={setThemeMode}
+              onToggleHighContrast={toggleHighContrast}
+              onToggleStatusPatterns={toggleStatusPatterns}
               onResetDemoData={resetDemoData}
             />
           )}
+          <footer className="hidden print:flex items-center justify-between pt-3 mt-4 border-t border-[#DDD8D2] text-[10px] text-[#5C5C5C]">
+            <span>
+              Document provisoire généré depuis le Portail Étudiant UGB — Saint-Louis, Sénégal
+            </span>
+            <span className="font-mono">UFR SAT • L2 Informatique</span>
+          </footer>
         </main>
       </div>
 
