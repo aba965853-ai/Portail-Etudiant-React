@@ -1,0 +1,417 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administration — Gestion des créneaux</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="65ab1027058afad8===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ugb-bordeaux': '#8B1E1E',
+        'ugb-or': '#C9972C',
+        'success': '#1B6E3A',
+        'on-success': '#FFFFFF',
+        'success-container': '#D7F3E0',
+        'on-success-container': '#0B4622',
+        'warning': '#8A5A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEFD7',
+        'on-warning-container': '#5D4200',
+        'light-primary': '#8B1E1E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#FFEDEB',
+        'light-on-primary-container': '#680109',
+        'light-secondary': '#7B5800',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFEFD7',
+        'light-on-secondary-container': '#412D00',
+        'light-tertiary': '#004C68',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#E3F3FF',
+        'light-on-tertiary-container': '#003549',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#690005',
+        'light-background': '#F8F7F4',
+        'light-on-background': '#1F1F1F',
+        'light-surface': '#F8F7F4',
+        'light-surface-dim': '#E3E2DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F1EE',
+        'light-surface-container': '#ECEAE6',
+        'light-surface-container-high': '#E5E3DF',
+        'light-surface-container-highest': '#DFDDD8',
+        'light-on-surface': '#1F1F1F',
+        'light-on-surface-variant': '#5C5C5C',
+        'light-outline': '#8B716E',
+        'light-outline-variant': '#DDD8D2',
+        'dark-primary': '#FFB3AD',
+        'dark-on-primary': '#680109',
+        'dark-primary-container': '#8B1E1E',
+        'dark-on-primary-container': '#FFEDEB',
+        'dark-secondary': '#F5BE50',
+        'dark-on-secondary': '#412D00',
+        'dark-secondary-container': '#5D4200',
+        'dark-on-secondary-container': '#FFEFD7',
+        'dark-tertiary': '#95CEEF',
+        'dark-on-tertiary': '#003549',
+        'dark-tertiary-container': '#004C68',
+        'dark-on-tertiary-container': '#E3F3FF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121010',
+        'dark-on-background': '#E8E5E2',
+        'dark-surface': '#121010',
+        'dark-surface-dim': '#121010',
+        'dark-surface-bright': '#2E2929',
+        'dark-surface-container-lowest': '#0D0B0B',
+        'dark-surface-container-low': '#1E1A1A',
+        'dark-surface-container': '#242020',
+        'dark-surface-container-high': '#2E2929',
+        'dark-surface-container-highest': '#383333',
+        'dark-on-surface': '#E8E5E2',
+        'dark-on-surface-variant': '#C2B8B6',
+        'dark-outline': '#A68A87',
+        'dark-outline-variant': '#4A3E3D',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-light-surface">
+
+    <!-- Desktop Sidebar (identical shell, Administration active) -->
+    <aside class="hidden lg:flex w-64 shrink-0 min-h-screen bg-light-surface-container-lowest border-r border-light-outline-variant flex-col justify-between p-gutter-lg">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 border-b-2 border-ugb-or" aria-hidden="true">
+            <span class="font-headline text-title-md tracking-tight" data-design-text-token="title-md">UGB</span>
+          </div>
+          <div class="min-w-0">
+            <p class="font-headline text-title-md text-light-on-surface truncate" data-design-text-token="title-md">Portail Étudiant</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant truncate" data-design-text-token="label-sm">Saint-Louis • Scolarité</p>
+          </div>
+        </div>
+
+        <nav aria-label="Navigation principale" class="flex flex-col gap-gutter-xs">
+          <a href="../accueil-etudiant-desktop/AccueilEtudiantDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Accueil</span>
+          </a>
+          <a href="../emploi-du-temps-desktop/EmploiDuTempsDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_today</span>
+            <span data-design-text-token="label-lg">Emploi du temps</span>
+          </a>
+          <a href="../annonces-ugb-desktop/AnnoncesUGBDesktop.html" class="flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">campaign</span>
+              <span data-design-text-token="label-lg">Annonces</span>
+            </span>
+            <!-- COMPONENT: badge-numeric -->
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" aria-label="3 nouvelles annonces" class="inline-flex items-center justify-center min-w-5 h-5 px-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">3</span>
+            </span>
+          </a>
+          <a href="../notes-moyennes-desktop/NotesMoyennesDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">school</span>
+            <span data-design-text-token="label-lg">Notes &amp; Moyennes</span>
+          </a>
+
+          <div class="my-gutter-sm border-t border-light-outline-variant"></div>
+
+          <a href="../espace-delegue-desktop/EspaceDelegueDesktop.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">admin_panel_settings</span>
+            <span data-design-text-token="label-lg">Espace Délégué</span>
+          </a>
+          <a href="../admin-delegues-desktop/AdminDeleguesDesktop.html" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md bg-light-primary-container text-light-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-lg">Administration</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-gutter-md border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <div class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0 font-label text-label-md" aria-hidden="true">
+            <span data-design-text-token="label-md">SC</span>
+          </div>
+          <div class="min-w-0">
+            <p class="font-label text-label-lg text-light-on-surface truncate" data-design-text-token="label-lg">Scolarité UGB</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant truncate" data-design-text-token="label-sm">Administrateur</p>
+          </div>
+        </div>
+        <!-- COMPONENT: button-icon -->
+        <a data-component-id="button-icon" data-component-type="button" data-component-variant="icon" href="../profil-parametres-desktop/ProfilParametresDesktop.html" aria-label="Profil et paramètres" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low shrink-0">
+          <span class="material-symbols-outlined text-[18px]">settings</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-20 bg-light-surface border-b border-light-outline-variant px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <div>
+          <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Gestion des créneaux &amp; salles</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Planification officielle des CM, TD et TP et notification en temps réel des modifications</p>
+        </div>
+        <!-- COMPONENT: badge-status -->
+        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0">
+          <span data-design-text-token="label-sm">Rôle Admin / Professeur</span>
+        </span>
+      </header>
+
+      <main class="flex-1 p-gutter-xl max-w-[1200px] w-full mx-auto flex flex-col gap-gutter-xl">
+
+        <!-- Admin Sub-Navigation Tabs -->
+        <!-- COMPONENT: tabs-horizontal -->
+        <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="flex items-center justify-between gap-gutter-md flex-wrap">
+          <div role="tablist" aria-label="Sections d&#39;administration" class="inline-flex flex-wrap p-gutter-xs rounded-md bg-light-surface-container-low border border-light-outline-variant gap-gutter-xs">
+            <a role="tab" id="tab-delegues" aria-selected="false" tabindex="-1" href="../admin-delegues-desktop/AdminDeleguesDesktop.html" class="px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">
+              <span data-design-text-token="label-lg">Validation des délégués</span>
+            </a>
+            <a role="tab" id="tab-annonces" aria-selected="false" tabindex="-1" href="../admin-annonces-desktop/AdminAnnoncesDesktop.html" class="px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">
+              <span data-design-text-token="label-lg">Modération des annonces</span>
+            </a>
+            <a role="tab" id="tab-notes" aria-selected="false" tabindex="-1" href="../admin-notes-desktop/AdminNotesDesktop.html" class="px-gutter-md py-gutter-sm rounded-sm text-light-on-surface-variant font-label text-label-lg hover:text-light-on-surface">
+              <span data-design-text-token="label-lg">Saisie des notes</span>
+            </a>
+            <button role="tab" id="tab-creneaux" aria-selected="true" tabindex="0" type="button" class="px-gutter-md py-gutter-sm rounded-sm bg-light-surface-container-lowest text-light-primary font-label text-label-lg">
+              <span data-design-text-token="label-lg">Gestion des créneaux</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Créneaux actifs</span>
+            <p class="font-mono text-display-lg text-light-primary tabular-nums" data-design-text-token="display-lg">64</p>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Semaine en cours • UFR SAT</span>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Modifications récentes</span>
+            <p class="font-mono text-display-lg text-warning tabular-nums" data-design-text-token="display-lg">3</p>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Changements de salle et reports</span>
+          </article>
+
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Salles disponibles</span>
+            <p class="font-mono text-display-lg text-success tabular-nums" data-design-text-token="display-lg">12</p>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Amphis &amp; Salles TD Sanar</span>
+          </article>
+        </div>
+
+        <!-- 2-Column Split: Schedule List + Edit/Add Form -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+
+          <!-- Left 7 cols: Active Slots List -->
+          <section class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Créneaux de la semaine — L2 Informatique</h2>
+              <select aria-label="Filtrer par jour" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface">
+                <option selected>Tous les jours</option>
+                <option>Lundi</option>
+                <option>Mardi</option>
+                <option>Mercredi</option>
+                <option>Jeudi</option>
+                <option>Vendredi</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-gutter-md">
+              <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="font-mono text-label-md text-light-primary tabular-nums" data-design-text-token="label-md">Lun • 08:00 - 10:00</span>
+                    <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">CM</span>
+                  </div>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Maintenu</span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">INF-204 • Bases de données relationnelles</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Amphi Madior Diouf • Pr. M. Diop</p>
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-md py-gutter-xs font-label text-label-md hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                    <span data-design-text-token="label-md">Modifier</span>
+                  </button>
+                </div>
+              </article>
+
+              <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="font-mono text-label-md text-light-primary tabular-nums" data-design-text-token="label-md">Mar • 10:30 - 12:30</span>
+                    <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">TD • Gr. 2</span>
+                  </div>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm" data-design-text-token="label-sm">Salle modifiée</span>
+                </div>
+                <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">INF-201 • Algorithmique avancée</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Salle TD-14 (au lieu de TD-08) • Dr. A. Ndiaye</p>
+                <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
+                  <button type="button" class="inline-flex items-center gap-gutter-xs rounded-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant px-gutter-md py-gutter-xs font-label text-label-md hover:bg-light-surface-container-low">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+                    <span data-design-text-token="label-md">Modifier</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- Right 5 cols: Add / Update Slot Form -->
+          <section class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Planifier ou mettre à jour un créneau</h2>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="slot-ec" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Matière / EC</label>
+              <select id="slot-ec" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                <option selected>INF-204 — Bases de données</option>
+                <option>INF-201 — Algorithmique avancée</option>
+                <option>INF-206 — Systèmes d&#39;exploitation</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="slot-type" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Type</label>
+                <select id="slot-type" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                  <option selected>CM</option>
+                  <option>TD</option>
+                  <option>TP</option>
+                </select>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="slot-jour" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Jour</label>
+                <select id="slot-jour" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                  <option selected>Lundi</option>
+                  <option>Mardi</option>
+                  <option>Mercredi</option>
+                  <option>Jeudi</option>
+                  <option>Vendredi</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="slot-horaire" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Horaire</label>
+                <input id="slot-horaire" type="text" value="08:00 - 10:00" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-mono text-body-md text-light-on-surface tabular-nums">
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="slot-salle" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Salle / Amphi</label>
+                <input id="slot-salle" type="text" value="Amphi Madior Diouf" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="slot-statut" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Statut du créneau</label>
+              <select id="slot-statut" class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface">
+                <option selected>Maintenu</option>
+                <option>Salle modifiée</option>
+                <option>Reporté</option>
+                <option>Annulé</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="slot-motif" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Motif / Note aux étudiants (optionnel)</label>
+              <textarea id="slot-motif" rows="2" placeholder="Ex: Déplacé en TD-14 pour travaux de maintenance..." class="rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant"></textarea>
+            </div>
+
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-primary text-light-on-primary px-gutter-lg py-gutter-md font-label text-label-lg hover:bg-light-on-primary-container">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">notifications_active</span>
+              <span data-design-text-token="label-lg">Enregistrer et notifier</span>
+            </button>
+          </section>
+
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

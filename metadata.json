@@ -1,0 +1,6 @@
+{
+  "name": "Portail Étudiant UGB — Administration",
+  "description": "Plateforme d'administration scolaire et de gestion des créneaux, salles, délégués, annonces et notes pour l'Université Gaston Berger de Saint-Louis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
