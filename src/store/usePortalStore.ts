@@ -1,14 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { INITIAL_STATE, DAY_ABBR } from '../data/seed';
+import {
+  INITIAL_STATE,
+  DAY_ABBR,
+  DEFAULT_NOTIFICATION_PREFS,
+  DEFAULT_THEME_SCHEDULE,
+} from '../data/seed';
 import type {
   Announcement,
+  BrowserNotificationPermission,
   DelegateRequestStatus,
+  DispatchedNotification,
   PortalState,
+  RoomChangeNotificationPrefs,
   ScheduleSlot,
   SlotStatus,
   ThemeMode,
+  ThemeSchedule,
   ToastMessage,
 } from '../data/types';
+import {
+  dispatchBrowserNotification,
+  getBrowserNotificationPermission,
+  isWithinQuietHours,
+  playNotificationChime,
+  requestBrowserNotificationPermission,
+  shouldNotifyForSlot,
+  triggerDeviceVibration,
+} from '../utils/pushNotifications';
+import { evaluateThemeSchedule } from '../utils/sunSchedule';
 
 const STORAGE_KEY = 'ugb_portail_admin_state_v1';
 const CACHE_META_KEY = 'ugb_portail_cache_meta_v1';
@@ -28,7 +47,8 @@ function loadInitialState(): PortalState {
     if (
       parsed.themeMode === 'system' ||
       parsed.themeMode === 'light' ||
-      parsed.themeMode === 'dark'
+      parsed.themeMode === 'dark' ||
+      parsed.themeMode === 'schedule'
     ) {
       themeMode = parsed.themeMode;
     } else if (typeof parsed.darkMode === 'boolean' && parsed.darkMode) {
@@ -44,8 +64,31 @@ function loadInitialState(): PortalState {
         : INITIAL_STATE.delegates,
       grades: Array.isArray(parsed.grades) ? parsed.grades : INITIAL_STATE.grades,
       themeMode,
+      themeSchedule: {
+        ...DEFAULT_THEME_SCHEDULE,
+        ...(parsed.themeSchedule ?? {}),
+      },
       highContrast: Boolean(parsed.highContrast),
       statusPatterns: Boolean(parsed.statusPatterns),
+      notificationPrefs: {
+        ...DEFAULT_NOTIFICATION_PREFS,
+        ...(parsed.notificationPrefs ?? {}),
+        channels: {
+          ...DEFAULT_NOTIFICATION_PREFS.channels,
+          ...(parsed.notificationPrefs?.channels ?? {}),
+        },
+        eventTypes: {
+          ...DEFAULT_NOTIFICATION_PREFS.eventTypes,
+          ...(parsed.notificationPrefs?.eventTypes ?? {}),
+        },
+        quietHours: {
+          ...DEFAULT_NOTIFICATION_PREFS.quietHours,
+          ...(parsed.notificationPrefs?.quietHours ?? {}),
+        },
+      },
+      notificationHistory: Array.isArray(parsed.notificationHistory)
+        ? parsed.notificationHistory
+        : INITIAL_STATE.notificationHistory,
     };
   } catch {
     return INITIAL_STATE;
@@ -106,12 +149,39 @@ export function usePortalStore() {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
+  const [scheduleNow, setScheduleNow] = useState<Date>(() => new Date());
+  const [notificationPermission, setNotificationPermission] =
+    useState<BrowserNotificationPermission>(() => getBrowserNotificationPermission());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const isOnline = browserOnline && !simulatedOffline;
+  const evaluatedThemeSchedule = useMemo(
+    () => evaluateThemeSchedule(state.themeSchedule, scheduleNow),
+    [state.themeSchedule, scheduleNow],
+  );
   const isDark =
     state.themeMode === 'dark' ||
-    (state.themeMode === 'system' && systemPrefersDark);
+    (state.themeMode === 'system' && systemPrefersDark) ||
+    (state.themeMode === 'schedule' && evaluatedThemeSchedule.isDark);
+
+  // Keep scheduled theme clock fresh every 30s and when returning to the tab
+  useEffect(() => {
+    if (state.themeMode !== 'schedule') return;
+    setScheduleNow(new Date());
+    const intervalId = window.setInterval(() => {
+      setScheduleNow(new Date());
+    }, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setScheduleNow(new Date());
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [state.themeMode]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -288,6 +358,75 @@ export function usePortalStore() {
       })}`;
 
       const slotId = existingId || `slot-${Date.now()}`;
+      const previousExisting = existingId
+        ? state.slots.find((s) => s.id === existingId)
+        : undefined;
+      const roomActuallyChanged = Boolean(
+        previousExisting && previousExisting.room.trim() !== slotInput.room.trim(),
+      );
+      const effectivePreviousRoom =
+        (slotInput.status === 'Salle modifiée' || roomActuallyChanged) &&
+        previousExisting &&
+        previousExisting.room !== slotInput.room
+          ? previousExisting.room
+          : previousExisting?.previousRoom;
+
+      const statusPhrase: Record<SlotStatus, string> = {
+        Maintenu: 'Confirmé / Maintenu',
+        'Salle modifiée': 'Changement de salle',
+        Reporté: 'Séance reportée',
+        Annulé: 'Séance annulée',
+      };
+
+      const notifTitle = `${statusPhrase[slotInput.status]} : ${slotInput.type} ${slotInput.courseCode}${
+        slotInput.group ? ` (${slotInput.group})` : ''
+      }`;
+      const notifBody = `${DAY_ABBR[slotInput.day]} • ${slotInput.timeRange} — ${slotInput.room}${
+        effectivePreviousRoom ? ` (au lieu de ${effectivePreviousRoom})` : ''
+      }. ${slotInput.note ? slotInput.note : `Enseignant : ${slotInput.professor}.`}`;
+
+      const prefs = state.notificationPrefs;
+      const shouldDispatch = shouldNotifyForSlot(prefs, slotInput, roomActuallyChanged);
+      const quietActive = isWithinQuietHours(prefs.quietHours);
+
+      let dispatchedEntry: DispatchedNotification | null = null;
+      let dispatchedViaBrowser = false;
+
+      if (shouldDispatch) {
+        if (quietActive) {
+          dispatchedEntry = {
+            id: `notif-${Date.now()}`,
+            slotId,
+            courseCode: slotInput.courseCode,
+            title: notifTitle,
+            body: notifBody,
+            status: slotInput.status,
+            channel: 'Différée (heures calmes)',
+            sentAt: timestampLabel,
+          };
+        } else {
+          if (prefs.channels.browserPush && notificationPermission === 'granted') {
+            dispatchedViaBrowser = dispatchBrowserNotification(notifTitle, notifBody);
+          }
+          if (prefs.channels.sound) {
+            playNotificationChime();
+          }
+          if (prefs.channels.vibration) {
+            triggerDeviceVibration();
+          }
+          dispatchedEntry = {
+            id: `notif-${Date.now()}`,
+            slotId,
+            courseCode: slotInput.courseCode,
+            title: notifTitle,
+            body: notifBody,
+            status: slotInput.status,
+            channel: dispatchedViaBrowser ? 'Navigateur + App' : 'App en direct',
+            sentAt: timestampLabel,
+          };
+        }
+      }
+
       let savedSlot: ScheduleSlot | null = null;
 
       setState((prev) => {
@@ -296,7 +435,10 @@ export function usePortalStore() {
           : undefined;
 
         const previousRoom =
-          slotInput.status === 'Salle modifiée' && previous && previous.room !== slotInput.room
+          (slotInput.status === 'Salle modifiée' ||
+            (previous && previous.room !== slotInput.room)) &&
+          previous &&
+          previous.room !== slotInput.room
             ? previous.room
             : previous?.previousRoom;
 
@@ -313,16 +455,9 @@ export function usePortalStore() {
           ? prev.slots.map((s) => (s.id === existingId ? nextSlot : s))
           : [nextSlot, ...prev.slots];
 
-        const statusPhrase: Record<SlotStatus, string> = {
-          Maintenu: 'Confirmé / Maintenu',
-          'Salle modifiée': 'Changement de salle',
-          Reporté: 'Séance reportée',
-          Annulé: 'Séance annulée',
-        };
-
         const newAnnouncement: Announcement = {
           id: `ann-${Date.now()}`,
-          title: `${statusPhrase[nextSlot.status]} : ${nextSlot.type} ${nextSlot.courseCode}`,
+          title: notifTitle,
           body: `${nextSlot.courseTitle} (${DAY_ABBR[nextSlot.day]} • ${nextSlot.timeRange}) — ${nextSlot.room}${
             nextSlot.previousRoom ? ` (au lieu de ${nextSlot.previousRoom})` : ''
           }. ${nextSlot.note ? nextSlot.note : `Enseignant : ${nextSlot.professor}.`}`,
@@ -339,24 +474,59 @@ export function usePortalStore() {
           ...prev,
           slots: nextSlots,
           announcements: [newAnnouncement, ...prev.announcements],
+          notificationHistory: dispatchedEntry
+            ? [dispatchedEntry, ...prev.notificationHistory].slice(0, 20)
+            : prev.notificationHistory,
         };
       });
 
       recordDataMutation();
 
-      pushToast({
-        title: existingId ? 'Créneau mis à jour et notifié' : 'Nouveau créneau planifié',
-        description: `${slotInput.courseCode} (${DAY_ABBR[slotInput.day]} • ${slotInput.timeRange}) — ${
-          isOnline
-            ? 'Notification envoyée aux étudiants.'
-            : 'Enregistré dans le cache local (en attente de synchro).'
-        }`,
-        tone: slotInput.status === 'Annulé' || !isOnline ? 'warning' : 'success',
-      });
+      if (shouldDispatch && !quietActive && prefs.channels.inAppBanner) {
+        pushToast({
+          title: notifTitle,
+          description: `${slotInput.room}${
+            effectivePreviousRoom ? ` (au lieu de ${effectivePreviousRoom})` : ''
+          } — ${
+            dispatchedViaBrowser
+              ? 'Alerte push envoyée au navigateur.'
+              : isOnline
+                ? 'Alerte temps réel diffusée.'
+                : 'Enregistrée dans le cache local.'
+          }`,
+          tone:
+            slotInput.status === 'Annulé' ||
+            slotInput.status === 'Salle modifiée' ||
+            !isOnline
+              ? 'warning'
+              : 'success',
+        });
+      } else {
+        pushToast({
+          title: existingId ? 'Créneau mis à jour' : 'Nouveau créneau planifié',
+          description: `${slotInput.courseCode} (${DAY_ABBR[slotInput.day]} • ${slotInput.timeRange}) — ${
+            shouldDispatch && quietActive
+              ? 'Alerte différée (heures calmes actives).'
+              : !prefs.enabled
+                ? 'Notifications push désactivées.'
+                : isOnline
+                  ? 'Planning actualisé.'
+                  : 'Enregistré dans le cache local (en attente de synchro).'
+          }`,
+          tone: slotInput.status === 'Annulé' || !isOnline ? 'warning' : 'success',
+        });
+      }
 
       return savedSlot;
     },
-    [pushToast, recordDataMutation, isOnline],
+    [
+      state.slots,
+      state.notificationPrefs,
+      notificationPermission,
+      pushToast,
+      recordDataMutation,
+      isOnline,
+    ],
   );
 
   const deleteSlot = useCallback(
@@ -495,7 +665,9 @@ export function usePortalStore() {
           ? 'Automatique (système)'
           : mode === 'dark'
             ? 'Thème sombre'
-            : 'Thème clair';
+            : mode === 'schedule'
+              ? 'Programmation horaire (coucher du soleil)'
+              : 'Thème clair';
       pushToast({
         title: `Apparence : ${label}`,
         tone: 'info',
@@ -503,6 +675,17 @@ export function usePortalStore() {
     },
     [pushToast],
   );
+
+  const updateThemeSchedule = useCallback((patch: Partial<ThemeSchedule>) => {
+    setState((prev) => ({
+      ...prev,
+      themeSchedule: {
+        ...prev.themeSchedule,
+        ...patch,
+      },
+    }));
+    setScheduleNow(new Date());
+  }, []);
 
   const toggleHighContrast = useCallback(() => {
     setState((prev) => {
@@ -530,12 +713,138 @@ export function usePortalStore() {
     });
   }, [pushToast]);
 
+  const updateNotificationPrefs = useCallback(
+    (
+      patch: Partial<
+        Omit<RoomChangeNotificationPrefs, 'channels' | 'eventTypes' | 'quietHours'>
+      > & {
+        channels?: Partial<RoomChangeNotificationPrefs['channels']>;
+        eventTypes?: Partial<RoomChangeNotificationPrefs['eventTypes']>;
+        quietHours?: Partial<RoomChangeNotificationPrefs['quietHours']>;
+      },
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        notificationPrefs: {
+          ...prev.notificationPrefs,
+          ...patch,
+          channels: {
+            ...prev.notificationPrefs.channels,
+            ...(patch.channels ?? {}),
+          },
+          eventTypes: {
+            ...prev.notificationPrefs.eventTypes,
+            ...(patch.eventTypes ?? {}),
+          },
+          quietHours: {
+            ...prev.notificationPrefs.quietHours,
+            ...(patch.quietHours ?? {}),
+          },
+        },
+      }));
+    },
+    [],
+  );
+
+  const requestNotificationPermission = useCallback(async () => {
+    const result = await requestBrowserNotificationPermission();
+    setNotificationPermission(result);
+    if (result === 'granted') {
+      setState((prev) => ({
+        ...prev,
+        notificationPrefs: {
+          ...prev.notificationPrefs,
+          enabled: true,
+          channels: { ...prev.notificationPrefs.channels, browserPush: true },
+        },
+      }));
+      pushToast({
+        title: 'Notifications navigateur autorisées',
+        description: 'Vous recevrez les changements de salle en temps réel.',
+        tone: 'success',
+      });
+    } else if (result === 'denied') {
+      pushToast({
+        title: 'Notifications navigateur bloquées',
+        description:
+          'Autorisez les notifications dans les réglages de votre navigateur. Les bannières internes restent actives.',
+        tone: 'warning',
+      });
+    } else if (result === 'unsupported') {
+      pushToast({
+        title: 'API Notification non disponible',
+        description:
+          'Ce navigateur ou contexte ne supporte pas les notifications push natives.',
+        tone: 'info',
+      });
+    }
+    return result;
+  }, [pushToast]);
+
+  const sendTestRoomNotification = useCallback(() => {
+    const prefs = state.notificationPrefs;
+    const timestampLabel = `À l'instant • ${new Date().toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    })}`;
+    const title = 'Test : Changement de salle • TD INF-201 (Gr. 2)';
+    const body =
+      'Mar • 10:30 - 12:30 — Salle TD-14 (au lieu de TD-08). Maintenance électrique.';
+
+    let browserSent = false;
+    if (prefs.channels.browserPush && notificationPermission === 'granted') {
+      browserSent = dispatchBrowserNotification(title, body);
+    }
+    if (prefs.channels.sound) {
+      playNotificationChime();
+    }
+    if (prefs.channels.vibration) {
+      triggerDeviceVibration();
+    }
+
+    const testEntry: DispatchedNotification = {
+      id: `notif-test-${Date.now()}`,
+      courseCode: 'INF-201',
+      title,
+      body,
+      status: 'Salle modifiée',
+      channel: browserSent ? 'Navigateur + App' : 'Test',
+      sentAt: timestampLabel,
+    };
+
+    setState((prev) => ({
+      ...prev,
+      notificationHistory: [testEntry, ...prev.notificationHistory].slice(0, 20),
+    }));
+
+    pushToast({
+      title,
+      description: browserSent
+        ? 'Notification de test envoyée au navigateur et dans le portail.'
+        : 'Alerte de test affichée dans le portail (notifications navigateur non autorisées).',
+      tone: 'warning',
+    });
+  }, [state.notificationPrefs, notificationPermission, pushToast]);
+
+  const clearNotificationHistory = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notificationHistory: [],
+    }));
+    pushToast({
+      title: 'Historique des alertes effacé',
+      tone: 'info',
+    });
+  }, [pushToast]);
+
   const resetDemoData = useCallback(() => {
     setState((prev) => ({
       ...INITIAL_STATE,
       themeMode: prev.themeMode,
+      themeSchedule: prev.themeSchedule,
       highContrast: prev.highContrast,
       statusPatterns: prev.statusPatterns,
+      notificationPrefs: prev.notificationPrefs,
     }));
     setCacheMeta({
       lastSyncedAt: new Date().toISOString(),
@@ -558,6 +867,7 @@ export function usePortalStore() {
     unreadCount,
     systemPrefersDark,
     isDark,
+    evaluatedThemeSchedule,
     syncStatus: {
       isOnline,
       browserOnline,
@@ -582,8 +892,14 @@ export function usePortalStore() {
     updateDelegateStatus,
     updateGrade,
     setThemeMode,
+    updateThemeSchedule,
     toggleHighContrast,
     toggleStatusPatterns,
+    notificationPermission,
+    updateNotificationPrefs,
+    requestNotificationPermission,
+    sendTestRoomNotification,
+    clearNotificationHistory,
     resetDemoData,
   };
 }

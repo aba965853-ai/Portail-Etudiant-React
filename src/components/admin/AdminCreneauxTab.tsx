@@ -17,12 +17,16 @@ interface AdminCreneauxTabProps {
     existingId?: string,
   ) => void;
   onDeleteSlot: (id: string) => void;
+  pushEnabled?: boolean;
+  onOpenPushSettings?: () => void;
 }
 
 export function AdminCreneauxTab({
   slots,
   onSaveSlot,
   onDeleteSlot,
+  pushEnabled = true,
+  onOpenPushSettings,
 }: AdminCreneauxTabProps) {
   const [dayFilter, setDayFilter] = useState<'all' | DayOfWeek>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -169,7 +173,24 @@ export function AdminCreneauxTab({
             <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">
               Créneaux de la semaine — L2 Informatique
             </h2>
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              {onOpenPushSettings && (
+                <button
+                  type="button"
+                  onClick={onOpenPushSettings}
+                  className={`inline-flex items-center gap-gutter-xs rounded-md border px-gutter-md py-gutter-xs font-label text-label-md cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-light-primary ${
+                    pushEnabled
+                      ? 'bg-light-primary-container border-light-primary/30 text-light-on-primary-container dark:bg-dark-primary-container dark:border-dark-primary/40 dark:text-dark-on-primary-container'
+                      : 'bg-light-surface-container-lowest border-light-outline-variant text-light-on-surface-variant dark:bg-dark-surface-container-low dark:border-dark-outline-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  <Icon
+                    name={pushEnabled ? 'notifications_active' : 'notifications_off'}
+                    size={16}
+                  />
+                  <span>Alertes push</span>
+                </button>
+              )}
               <select
                 aria-label="Filtrer par jour"
                 value={dayFilter}
@@ -471,6 +492,21 @@ export function AdminCreneauxTab({
             <Icon name="notifications_active" size={18} />
             <span>Enregistrer et notifier</span>
           </button>
+
+          {onOpenPushSettings && (
+            <button
+              type="button"
+              onClick={onOpenPushSettings}
+              className="w-full inline-flex items-center justify-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary cursor-pointer"
+            >
+              <Icon name="tune" size={14} />
+              <span>
+                {pushEnabled
+                  ? 'Push temps réel actif • Configurer les alertes'
+                  : 'Push désactivé • Activer les alertes de salle'}
+              </span>
+            </button>
+          )}
 
           {editingId && (
             <div className="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">

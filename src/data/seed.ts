@@ -412,14 +412,111 @@ export const INITIAL_GRADES: StudentGrade[] = [
   },
 ];
 
+export const DEFAULT_NOTIFICATION_PREFS: PortalState['notificationPrefs'] = {
+  enabled: true,
+  channels: {
+    browserPush: true,
+    inAppBanner: true,
+    sound: true,
+    vibration: false,
+  },
+  eventTypes: {
+    roomChange: true,
+    postponed: true,
+    cancelled: true,
+    maintained: false,
+  },
+  scope: 'all',
+  selectedCourses: ['INF-204', 'INF-201', 'INF-206'],
+  selectedGroups: ['Gr. 1', 'Gr. 2'],
+  quietHours: {
+    enabled: true,
+    start: '21:00',
+    end: '07:00',
+  },
+  leadTimeMinutes: 0,
+};
+
+export const INITIAL_NOTIFICATION_HISTORY: PortalState['notificationHistory'] = [
+  {
+    id: 'notif-seed-1',
+    slotId: 'slot-2',
+    courseCode: 'INF-201',
+    title: 'Changement de salle : TD INF-201 (Gr. 2)',
+    body: 'Mar • 10:30 - 12:30 — Salle TD-14 (au lieu de TD-08). Maintenance électrique.',
+    status: 'Salle modifiée',
+    channel: 'App en direct',
+    sentAt: "Aujourd'hui • 09:10",
+  },
+  {
+    id: 'notif-seed-2',
+    slotId: 'slot-6',
+    courseCode: 'INF-210',
+    title: 'Séance annulée : TP INF-210 (Gr. 2)',
+    body: 'Ven • 10:30 - 12:30 — Labo Info-01. Remplacé par un travail guidé.',
+    status: 'Annulé',
+    channel: 'App en direct',
+    sentAt: "Aujourd'hui • 08:30",
+  },
+  {
+    id: 'notif-seed-3',
+    slotId: 'slot-4',
+    courseCode: 'MAT-202',
+    title: 'Séance reportée : CM MAT-202',
+    body: 'Jeu • 08:00 - 10:00 — Reporté au samedi matin (09:00 - 11:00) en Amphi 1 Sanar.',
+    status: 'Reporté',
+    channel: 'App en direct',
+    sentAt: 'Hier • 14:05',
+  },
+];
+
+export const DEFAULT_THEME_SCHEDULE: PortalState['themeSchedule'] = {
+  source: 'sunset',
+  cityLabel: 'Saint-Louis, Sénégal (UGB)',
+  latitude: 16.0179,
+  longitude: -16.4896,
+  customLightTime: '07:00',
+  customDarkTime: '19:00',
+};
+
+export const THEME_CITY_PRESETS = [
+  {
+    id: 'saint-louis',
+    label: 'Saint-Louis, Sénégal (UGB)',
+    latitude: 16.0179,
+    longitude: -16.4896,
+  },
+  {
+    id: 'dakar',
+    label: 'Dakar, Sénégal',
+    latitude: 14.7167,
+    longitude: -17.4677,
+  },
+  {
+    id: 'thies',
+    label: 'Thiès, Sénégal',
+    latitude: 14.791,
+    longitude: -16.9359,
+  },
+  {
+    id: 'paris',
+    label: 'Paris, France',
+    latitude: 48.8566,
+    longitude: 2.3522,
+  },
+];
+
 export const INITIAL_STATE: PortalState = {
   slots: INITIAL_SLOTS,
   announcements: INITIAL_ANNOUNCEMENTS,
   delegates: INITIAL_DELEGATES,
   grades: INITIAL_GRADES,
   themeMode: 'system',
+  themeSchedule: DEFAULT_THEME_SCHEDULE,
   highContrast: false,
   statusPatterns: false,
+  notificationPrefs: DEFAULT_NOTIFICATION_PREFS,
+  notificationHistory: INITIAL_NOTIFICATION_HISTORY,
 };
 
 // Base count representing other UFR SAT promotions (L1, L3, M1, M2) so KPI matches institutional scale

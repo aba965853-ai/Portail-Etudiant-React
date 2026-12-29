@@ -5,6 +5,7 @@ import { AdminDeleguesTab } from './components/admin/AdminDeleguesTab';
 import { AdminNotesTab } from './components/admin/AdminNotesTab';
 import { GlobalSearch } from './components/GlobalSearch';
 import { Icon } from './components/Icon';
+import { PushNotificationsPanel } from './components/PushNotificationsPanel';
 import { Sidebar } from './components/Sidebar';
 import { SyncIndicator, formatSyncDateTime } from './components/SyncIndicator';
 import { ToastContainer } from './components/ToastContainer';
@@ -103,8 +104,15 @@ export default function App() {
     updateDelegateStatus,
     updateGrade,
     setThemeMode,
+    updateThemeSchedule,
+    evaluatedThemeSchedule,
     toggleHighContrast,
     toggleStatusPatterns,
+    notificationPermission,
+    updateNotificationPrefs,
+    requestNotificationPermission,
+    sendTestRoomNotification,
+    clearNotificationHistory,
     resetDemoData,
   } = usePortalStore();
 
@@ -114,6 +122,7 @@ export default function App() {
   const [timetableSearch, setTimetableSearch] = useState<string>('');
   const [announcementSearch, setAnnouncementSearch] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pushPanelOpen, setPushPanelOpen] = useState(false);
 
   const handleNavigate = (section: NavSection, adminTab?: AdminTab) => {
     setActiveSection(section);
@@ -199,6 +208,33 @@ export default function App() {
               onSyncNow={syncNow}
               onToggleSimulatedOffline={toggleSimulatedOffline}
             />
+            <button
+              type="button"
+              onClick={() => setPushPanelOpen(true)}
+              aria-label="Configurer les notifications push des changements de salles"
+              title="Notifications push — Changements de salles"
+              className="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+            >
+              <Icon
+                name={
+                  state.notificationPrefs.enabled
+                    ? 'notifications_active'
+                    : 'notifications_off'
+                }
+                size={18}
+                className={
+                  state.notificationPrefs.enabled
+                    ? 'text-light-primary dark:text-dark-primary'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                }
+              />
+              {state.notificationPrefs.enabled && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"
+                />
+              )}
+            </button>
             <span
               role="status"
               className="hidden md:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm shrink-0 whitespace-nowrap"
@@ -303,6 +339,8 @@ export default function App() {
                   slots={state.slots}
                   onSaveSlot={upsertSlotAndNotify}
                   onDeleteSlot={deleteSlot}
+                  pushEnabled={state.notificationPrefs.enabled}
+                  onOpenPushSettings={() => setPushPanelOpen(true)}
                 />
               )}
               {activeAdminTab === 'delegues' && (
@@ -415,13 +453,27 @@ export default function App() {
           {activeSection === 'profil' && (
             <ProfilView
               themeMode={state.themeMode}
+              themeSchedule={state.themeSchedule}
+              evaluatedThemeSchedule={evaluatedThemeSchedule}
               systemPrefersDark={systemPrefersDark}
               highContrast={state.highContrast}
               statusPatterns={state.statusPatterns}
+              notificationPrefs={state.notificationPrefs}
+              notificationHistoryCount={state.notificationHistory.length}
               onChangeThemeMode={setThemeMode}
+              onUpdateThemeSchedule={updateThemeSchedule}
               onToggleHighContrast={toggleHighContrast}
               onToggleStatusPatterns={toggleStatusPatterns}
+              onTogglePushEnabled={() =>
+                updateNotificationPrefs({
+                  enabled: !state.notificationPrefs.enabled,
+                })
+              }
+              onOpenPushSettings={() => setPushPanelOpen(true)}
               onResetDemoData={resetDemoData}
+              onNotify={(title, description, tone = 'info') =>
+                pushToast({ title, description, tone })
+              }
             />
           )}
           <footer className="hidden print:flex items-center justify-between pt-3 mt-4 border-t border-[#DDD8D2] text-[10px] text-[#5C5C5C]">
@@ -432,6 +484,18 @@ export default function App() {
           </footer>
         </main>
       </div>
+
+      <PushNotificationsPanel
+        open={pushPanelOpen}
+        onClose={() => setPushPanelOpen(false)}
+        prefs={state.notificationPrefs}
+        history={state.notificationHistory}
+        permission={notificationPermission}
+        onUpdatePrefs={updateNotificationPrefs}
+        onRequestPermission={requestNotificationPermission}
+        onSendTest={sendTestRoomNotification}
+        onClearHistory={clearNotificationHistory}
+      />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

@@ -77,7 +77,60 @@ export interface StudentGrade {
   published: boolean;
 }
 
-export type ThemeMode = 'system' | 'light' | 'dark';
+export type ThemeMode = 'system' | 'light' | 'dark' | 'schedule';
+
+export type ThemeScheduleSource = 'sunset' | 'custom';
+
+export interface ThemeSchedule {
+  source: ThemeScheduleSource;
+  cityLabel: string;
+  latitude: number;
+  longitude: number;
+  customLightTime: string;
+  customDarkTime: string;
+}
+
+export type BrowserNotificationPermission =
+  | 'granted'
+  | 'denied'
+  | 'default'
+  | 'unsupported';
+
+export interface RoomChangeNotificationPrefs {
+  enabled: boolean;
+  channels: {
+    browserPush: boolean;
+    inAppBanner: boolean;
+    sound: boolean;
+    vibration: boolean;
+  };
+  eventTypes: {
+    roomChange: boolean;
+    postponed: boolean;
+    cancelled: boolean;
+    maintained: boolean;
+  };
+  scope: 'all' | 'custom';
+  selectedCourses: string[];
+  selectedGroups: string[];
+  quietHours: {
+    enabled: boolean;
+    start: string;
+    end: string;
+  };
+  leadTimeMinutes: 0 | 15 | 30 | 60;
+}
+
+export interface DispatchedNotification {
+  id: string;
+  slotId?: string;
+  courseCode: string;
+  title: string;
+  body: string;
+  status: SlotStatus;
+  channel: 'Navigateur + App' | 'App en direct' | 'Différée (heures calmes)' | 'Test';
+  sentAt: string;
+}
 
 export interface PortalState {
   slots: ScheduleSlot[];
@@ -85,8 +138,11 @@ export interface PortalState {
   delegates: DelegateRequest[];
   grades: StudentGrade[];
   themeMode: ThemeMode;
+  themeSchedule: ThemeSchedule;
   highContrast: boolean;
   statusPatterns: boolean;
+  notificationPrefs: RoomChangeNotificationPrefs;
+  notificationHistory: DispatchedNotification[];
 }
 
 export interface ToastMessage {
