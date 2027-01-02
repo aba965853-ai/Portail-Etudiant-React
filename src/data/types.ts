@@ -1,8 +1,10 @@
 export type NavSection =
   | 'accueil'
   | 'emploi'
+  | 'examens'
   | 'annonces'
   | 'notes'
+  | 'annuaire'
   | 'delegue'
   | 'admin'
   | 'profil';
@@ -124,12 +126,52 @@ export interface RoomChangeNotificationPrefs {
 export interface DispatchedNotification {
   id: string;
   slotId?: string;
+  announcementId?: string;
+  kind?: 'schedule' | 'announcement' | 'test';
   courseCode: string;
   title: string;
   body: string;
   status: SlotStatus;
+  urgent?: boolean;
+  read?: boolean;
   channel: 'Navigateur + App' | 'App en direct' | 'Différée (heures calmes)' | 'Test';
   sentAt: string;
+}
+
+export type DirectoryRole = 'Enseignant' | 'Administration' | 'Étudiant';
+
+export interface DirectoryMember {
+  id: string;
+  fullName: string;
+  role: DirectoryRole;
+  title: string;
+  department: string;
+  email: string;
+  phone: string;
+  officeOrGroup: string;
+  matriculeOrId: string;
+  availability: string;
+  courses?: string[];
+}
+
+export interface FinalExam {
+  id: string;
+  courseCode: string;
+  title: string;
+  ue: string;
+  credits: number;
+  dateIso: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  durationLabel: string;
+  room: string;
+  previousRoom?: string;
+  building: string;
+  seatZone: string;
+  professor: string;
+  examType: 'Écrit' | 'Pratique';
+  status: 'Confirmé' | 'Salle modifiée';
+  instructions: string;
 }
 
 export interface PortalState {

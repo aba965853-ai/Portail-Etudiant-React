@@ -11,6 +11,7 @@ interface AdminAnnoncesTabProps {
     category: Announcement['category'];
     author: string;
     publishNow: boolean;
+    priority?: 'normal' | 'urgent';
   }) => void;
 }
 
@@ -22,6 +23,7 @@ export function AdminAnnoncesTab({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<Announcement['category']>('Horaire');
   const [body, setBody] = useState('');
+  const [isUrgent, setIsUrgent] = useState(false);
 
   const pending = useMemo(
     () => announcements.filter((a) => a.status === 'pending'),
@@ -41,9 +43,11 @@ export function AdminAnnoncesTab({
       category,
       author: 'Scolarité UFR SAT',
       publishNow: true,
+      priority: isUrgent ? 'urgent' : 'normal',
     });
     setTitle('');
     setBody('');
+    setIsUrgent(false);
   };
 
   return (
@@ -202,12 +206,29 @@ export function AdminAnnoncesTab({
           />
         </div>
 
+        <label className="flex items-start gap-gutter-sm rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isUrgent}
+            onChange={(e) => setIsUrgent(e.target.checked)}
+            className="mt-0.5 accent-[#8B1E1E] dark:accent-[#FFB3AD] w-4 h-4 shrink-0"
+          />
+          <span className="flex flex-col">
+            <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+              Marquer comme alerte urgente
+            </span>
+            <span className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Déclenche une notification locale et incrémente le badge d&apos;alertes.
+            </span>
+          </span>
+        </label>
+
         <button
           type="submit"
           className="w-full inline-flex items-center justify-center gap-gutter-xs rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-gutter-lg py-gutter-md font-label text-label-lg hover:bg-light-on-primary-container dark:hover:bg-[#ffcbc6] cursor-pointer"
         >
-          <Icon name="campaign" size={18} />
-          <span>Diffuser immédiatement</span>
+          <Icon name={isUrgent ? 'notifications_active' : 'campaign'} size={18} />
+          <span>{isUrgent ? 'Diffuser en alerte urgente' : 'Diffuser immédiatement'}</span>
         </button>
       </form>
     </div>

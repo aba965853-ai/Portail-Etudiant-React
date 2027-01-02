@@ -10,17 +10,71 @@ interface AdminNotesTabProps {
   onExport?: (format: 'PDF' | 'CSV', filename: string) => void;
 }
 
+type AdminSortOption = 'default' | 'coeff-desc' | 'coeff-asc' | 'avg-desc' | 'avg-asc' | 'name-asc';
+
 export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTabProps) {
-  const [courseFilter, setCourseFilter] = useState<string>('INF-204');
+  const [courseFilter, setCourseFilter] = useState<string>('all');
+  const [coeffFilter, setCoeffFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<AdminSortOption>('coeff-desc');
   const [drafts, setDrafts] = useState<Record<string, { cc: string; exam: string }>>({});
 
-  const visibleGrades = useMemo(
+  const getCourseCoeff = (code: string) =>
+    COURSE_OPTIONS.find((c) => c.code === code)?.credits ?? 3;
+
+  const availableCoeffs = useMemo(
     () =>
-      courseFilter === 'all'
-        ? grades
-        : grades.filter((g) => g.courseCode === courseFilter),
-    [grades, courseFilter],
+      Array.from(new Set(COURSE_OPTIONS.map((c) => c.credits))).sort((a, b) => b - a),
+    [],
   );
+
+  const clampScore = (val: string, fallback: number) => {
+    const parsed = Number.parseFloat(val);
+    if (Number.isNaN(parsed)) return fallback;
+    return Math.max(0, Math.min(20, Math.round(parsed * 100) / 100));
+  };
+
+  const visibleGrades = useMemo(() => {
+    const filtered = grades.filter((g) => {
+      if (courseFilter !== 'all' && g.courseCode !== courseFilter) return false;
+      if (coeffFilter !== 'all' && getCourseCoeff(g.courseCode) !== Number(coeffFilter)) {
+        return false;
+      }
+      return true;
+    });
+
+    const getLiveAvg = (g: StudentGrade) => {
+      const d = drafts[g.id];
+      const ccVal = d ? clampScore(d.cc, g.cc) : g.cc;
+      const examVal = d ? clampScore(d.exam, g.exam) : g.exam;
+      return ccVal * 0.4 + examVal * 0.6;
+    };
+
+    const sorted = [...filtered];
+    switch (sortBy) {
+      case 'coeff-desc':
+        sorted.sort(
+          (a, b) => getCourseCoeff(b.courseCode) - getCourseCoeff(a.courseCode) || getLiveAvg(b) - getLiveAvg(a),
+        );
+        break;
+      case 'coeff-asc':
+        sorted.sort(
+          (a, b) => getCourseCoeff(a.courseCode) - getCourseCoeff(b.courseCode) || getLiveAvg(b) - getLiveAvg(a),
+        );
+        break;
+      case 'avg-desc':
+        sorted.sort((a, b) => getLiveAvg(b) - getLiveAvg(a));
+        break;
+      case 'avg-asc':
+        sorted.sort((a, b) => getLiveAvg(a) - getLiveAvg(b));
+        break;
+      case 'name-asc':
+        sorted.sort((a, b) => a.studentName.localeCompare(b.studentName, 'fr'));
+        break;
+      default:
+        break;
+    }
+    return sorted;
+  }, [grades, courseFilter, coeffFilter, sortBy, drafts]);
 
   const getDraft = (g: StudentGrade) =>
     drafts[g.id] ?? { cc: g.cc.toString(), exam: g.exam.toString() };
@@ -33,12 +87,6 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
         [field]: value,
       },
     }));
-  };
-
-  const clampScore = (val: string, fallback: number) => {
-    const parsed = Number.parseFloat(val);
-    if (Number.isNaN(parsed)) return fallback;
-    return Math.max(0, Math.min(20, Math.round(parsed * 100) / 100));
   };
 
   const courseFilterLabel =
@@ -98,9 +146,37 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
             <option value="all">Toutes les matières</option>
             {COURSE_OPTIONS.map((c) => (
               <option key={c.code} value={c.code}>
-                {c.label}
+                {c.label} (×{c.credits})
               </option>
             ))}
+          </select>
+
+          <select
+            aria-label="Filtrer par coefficient"
+            value={coeffFilter}
+            onChange={(e) => setCoeffFilter(e.target.value)}
+            className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+          >
+            <option value="all">Tous coeff.</option>
+            {availableCoeffs.map((coeff) => (
+              <option key={coeff} value={String(coeff)}>
+                Coeff. {coeff}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Trier les notes"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as AdminSortOption)}
+            className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-gutter-sm py-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+          >
+            <option value="coeff-desc">Coeff. ↓</option>
+            <option value="coeff-asc">Coeff. ↑</option>
+            <option value="avg-desc">Moyenne ↓</option>
+            <option value="avg-asc">Moyenne ↑</option>
+            <option value="name-asc">Étudiant A–Z</option>
+            <option value="default">Ordre initial</option>
           </select>
 
           <button
@@ -135,6 +211,36 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
               <th className="px-gutter-md py-gutter-md font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 EC
               </th>
+              <th
+                className="px-gutter-md py-gutter-md font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
+                aria-sort={
+                  sortBy === 'coeff-desc'
+                    ? 'descending'
+                    : sortBy === 'coeff-asc'
+                      ? 'ascending'
+                      : 'none'
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSortBy((prev) => (prev === 'coeff-desc' ? 'coeff-asc' : 'coeff-desc'))
+                  }
+                  className="inline-flex items-center gap-1 cursor-pointer hover:text-light-primary dark:hover:text-dark-primary whitespace-nowrap"
+                >
+                  <span>Coeff.</span>
+                  <Icon
+                    name={
+                      sortBy === 'coeff-desc'
+                        ? 'arrow_downward'
+                        : sortBy === 'coeff-asc'
+                          ? 'arrow_upward'
+                          : 'unfold_more'
+                    }
+                    size={15}
+                  />
+                </button>
+              </th>
               <th className="px-gutter-md py-gutter-md font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 CC (/20)
               </th>
@@ -153,27 +259,41 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
             </tr>
           </thead>
           <tbody className="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-            {visibleGrades.map((g) => {
-              const d = getDraft(g);
-              const ccVal = clampScore(d.cc, g.cc);
-              const examVal = clampScore(d.exam, g.exam);
-              const avg = (ccVal * 0.4 + examVal * 0.6).toFixed(2);
-              return (
-                <tr
-                  key={g.id}
-                  className="hover:bg-light-surface-container-low/50 dark:hover:bg-dark-surface-container/50"
+            {visibleGrades.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"
                 >
-                  <td className="px-gutter-lg py-gutter-md">
-                    <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                      {g.studentName}
-                    </p>
-                    <p className="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {g.matricule}
-                    </p>
-                  </td>
-                  <td className="px-gutter-md py-gutter-md font-mono text-label-md text-light-primary dark:text-dark-primary tabular-nums">
-                    {g.courseCode}
-                  </td>
+                  Aucune note ne correspond aux filtres sélectionnés.
+                </td>
+              </tr>
+            ) : (
+              visibleGrades.map((g) => {
+                const d = getDraft(g);
+                const ccVal = clampScore(d.cc, g.cc);
+                const examVal = clampScore(d.exam, g.exam);
+                const avg = (ccVal * 0.4 + examVal * 0.6).toFixed(2);
+                const coeff = getCourseCoeff(g.courseCode);
+                return (
+                  <tr
+                    key={g.id}
+                    className="hover:bg-light-surface-container-low/50 dark:hover:bg-dark-surface-container/50"
+                  >
+                    <td className="px-gutter-lg py-gutter-md">
+                      <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                        {g.studentName}
+                      </p>
+                      <p className="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                        {g.matricule}
+                      </p>
+                    </td>
+                    <td className="px-gutter-md py-gutter-md font-mono text-label-md text-light-primary dark:text-dark-primary tabular-nums">
+                      {g.courseCode}
+                    </td>
+                    <td className="px-gutter-md py-gutter-md font-mono text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                      ×{coeff}
+                    </td>
                   <td className="px-gutter-md py-gutter-md">
                     <input
                       type="number"
@@ -228,8 +348,9 @@ export function AdminNotesTab({ grades, onUpdateGrade, onExport }: AdminNotesTab
                     </button>
                   </td>
                 </tr>
-              );
-            })}
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

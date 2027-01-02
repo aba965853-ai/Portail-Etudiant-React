@@ -11,10 +11,13 @@ import { SyncIndicator, formatSyncDateTime } from './components/SyncIndicator';
 import { ToastContainer } from './components/ToastContainer';
 import { AccueilView } from './components/views/AccueilView';
 import { AnnoncesView } from './components/views/AnnoncesView';
+import { AnnuaireView } from './components/views/AnnuaireView';
 import { DelegueView } from './components/views/DelegueView';
 import { EmploiView } from './components/views/EmploiView';
+import { ExamensView } from './components/views/ExamensView';
 import { NotesView, type NotesTab } from './components/views/NotesView';
 import { ProfilView } from './components/views/ProfilView';
+import { INITIAL_DIRECTORY, INITIAL_FINAL_EXAMS } from './data/seed';
 import type { AdminTab, NavSection } from './data/types';
 import { usePortalStore } from './store/usePortalStore';
 
@@ -36,6 +39,11 @@ const HEADER_META: Record<NavSection, { title: string; subtitle: string; badge: 
     subtitle: 'Planning hebdomadaire synchronisé en temps réel avec les modifications de salles',
     badge: 'Semaine en cours',
   },
+  examens: {
+    title: 'Calendrier des examens finaux — S4',
+    subtitle: 'Épreuves officielles, compte à rebours en direct et salles assignées • UFR SAT',
+    badge: 'Session Janvier 2027',
+  },
   annonces: {
     title: 'Annonces officielles UGB',
     subtitle: 'Informations de la Scolarité, changements de créneaux et actualités du campus',
@@ -45,6 +53,11 @@ const HEADER_META: Record<NavSection, { title: string; subtitle: string; badge: 
     title: 'Notes & Moyennes',
     subtitle: 'Relevé provisoire du Semestre 4 • Pondération 40 % CC / 60 % Examen',
     badge: 'Dossier P32-1048',
+  },
+  annuaire: {
+    title: 'Annuaire UGB — Étudiants & Enseignants',
+    subtitle: 'Contacts officiels, bureaux, permanences et délégués de l’UFR SAT',
+    badge: 'Répertoire Sanar',
   },
   delegue: {
     title: 'Espace Délégué',
@@ -89,6 +102,7 @@ export default function App() {
     state,
     toasts,
     unreadCount,
+    urgentUnreadCount,
     systemPrefersDark,
     syncStatus,
     syncNow,
@@ -99,6 +113,8 @@ export default function App() {
     deleteSlot,
     markAnnouncementRead,
     markAllAnnouncementsRead,
+    markNotificationRead,
+    markAllNotificationsRead,
     submitAnnouncement,
     moderateAnnouncement,
     updateDelegateStatus,
@@ -121,6 +137,8 @@ export default function App() {
   const [notesInitialTab, setNotesInitialTab] = useState<NotesTab>('releve');
   const [timetableSearch, setTimetableSearch] = useState<string>('');
   const [announcementSearch, setAnnouncementSearch] = useState<string>('');
+  const [directorySearch, setDirectorySearch] = useState<string>('');
+  const [examSearch, setExamSearch] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pushPanelOpen, setPushPanelOpen] = useState(false);
 
@@ -138,6 +156,12 @@ export default function App() {
     if (section === 'annonces') {
       setAnnouncementSearch('');
     }
+    if (section === 'annuaire') {
+      setDirectorySearch('');
+    }
+    if (section === 'examens') {
+      setExamSearch('');
+    }
   };
 
   const handleOpenSimulator = () => {
@@ -153,6 +177,25 @@ export default function App() {
   const handleSelectAnnouncementFromSearch = (query: string) => {
     setAnnouncementSearch(query);
     setActiveSection('annonces');
+  };
+
+  const handleSelectMemberFromSearch = (query: string) => {
+    setDirectorySearch(query);
+    setActiveSection('annuaire');
+  };
+
+  const handleSelectExamFromSearch = (query: string) => {
+    setExamSearch(query);
+    setActiveSection('examens');
+  };
+
+  const handleNavigateFromAlert = (section: 'emploi' | 'annonces', query?: string) => {
+    if (section === 'emploi') {
+      setTimetableSearch(query ?? '');
+    } else {
+      setAnnouncementSearch(query ?? '');
+    }
+    setActiveSection(section);
   };
 
   const baseHeader = HEADER_META[activeSection];
@@ -199,8 +242,12 @@ export default function App() {
               <GlobalSearch
                 slots={state.slots}
                 announcements={state.announcements}
+                directory={INITIAL_DIRECTORY}
+                exams={INITIAL_FINAL_EXAMS}
                 onSelectCourse={handleSelectCourseFromSearch}
                 onSelectAnnouncement={handleSelectAnnouncementFromSearch}
+                onSelectMember={handleSelectMemberFromSearch}
+                onSelectExam={handleSelectExamFromSearch}
               />
             </div>
             <SyncIndicator
@@ -211,28 +258,40 @@ export default function App() {
             <button
               type="button"
               onClick={() => setPushPanelOpen(true)}
-              aria-label="Configurer les notifications push des changements de salles"
-              title="Notifications push — Changements de salles"
+              aria-label={
+                urgentUnreadCount > 0
+                  ? `Notifications et alertes urgentes (${urgentUnreadCount} non lue${urgentUnreadCount > 1 ? 's' : ''})`
+                  : 'Configurer les notifications push des changements de salles'
+              }
+              title={
+                urgentUnreadCount > 0
+                  ? `${urgentUnreadCount} alerte${urgentUnreadCount > 1 ? 's' : ''} urgente${urgentUnreadCount > 1 ? 's' : ''} non lue${urgentUnreadCount > 1 ? 's' : ''}`
+                  : 'Notifications push — Changements de salles'
+              }
               className="relative inline-flex items-center justify-center w-9 h-9 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
             >
               <Icon
                 name={
-                  state.notificationPrefs.enabled
+                  state.notificationPrefs.enabled || urgentUnreadCount > 0
                     ? 'notifications_active'
                     : 'notifications_off'
                 }
                 size={18}
                 className={
-                  state.notificationPrefs.enabled
-                    ? 'text-light-primary dark:text-dark-primary'
-                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  urgentUnreadCount > 0
+                    ? 'text-light-error dark:text-dark-error'
+                    : state.notificationPrefs.enabled
+                      ? 'text-light-primary dark:text-dark-primary'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                 }
               />
-              {state.notificationPrefs.enabled && (
+              {urgentUnreadCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"
-                />
+                  className="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-light-error text-white dark:bg-dark-error dark:text-dark-on-error border-2 border-light-surface dark:border-dark-surface font-label text-[10px] leading-none font-bold tabular-nums"
+                >
+                  {urgentUnreadCount > 9 ? '9+' : urgentUnreadCount}
+                </span>
               )}
             </button>
             <span
@@ -275,8 +334,12 @@ export default function App() {
             <GlobalSearch
               slots={state.slots}
               announcements={state.announcements}
+              directory={INITIAL_DIRECTORY}
+              exams={INITIAL_FINAL_EXAMS}
               onSelectCourse={handleSelectCourseFromSearch}
               onSelectAnnouncement={handleSelectAnnouncementFromSearch}
+              onSelectMember={handleSelectMemberFromSearch}
+              onSelectExam={handleSelectExamFromSearch}
             />
           </div>
           {!syncStatus.isOnline && (
@@ -415,6 +478,16 @@ export default function App() {
             />
           )}
 
+          {activeSection === 'examens' && (
+            <ExamensView
+              exams={INITIAL_FINAL_EXAMS}
+              initialSearch={examSearch}
+              onNotify={(title, description) =>
+                pushToast({ title, description, tone: 'success' })
+              }
+            />
+          )}
+
           {activeSection === 'annonces' && (
             <AnnoncesView
               announcements={state.announcements}
@@ -439,6 +512,15 @@ export default function App() {
               }
               onNotify={(title, description) =>
                 pushToast({ title, description, tone: 'info' })
+              }
+            />
+          )}
+
+          {activeSection === 'annuaire' && (
+            <AnnuaireView
+              initialSearch={directorySearch}
+              onNotify={(title, description) =>
+                pushToast({ title, description, tone: 'success' })
               }
             />
           )}
@@ -490,11 +572,17 @@ export default function App() {
         onClose={() => setPushPanelOpen(false)}
         prefs={state.notificationPrefs}
         history={state.notificationHistory}
+        announcements={state.announcements}
+        urgentUnreadCount={urgentUnreadCount}
         permission={notificationPermission}
         onUpdatePrefs={updateNotificationPrefs}
         onRequestPermission={requestNotificationPermission}
         onSendTest={sendTestRoomNotification}
         onClearHistory={clearNotificationHistory}
+        onMarkNotificationRead={markNotificationRead}
+        onMarkAnnouncementRead={markAnnouncementRead}
+        onMarkAllNotificationsRead={markAllNotificationsRead}
+        onNavigateToAlert={handleNavigateFromAlert}
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

@@ -26,6 +26,7 @@ export function Sidebar({
   const mainItems: NavItemConfig[] = [
     { id: 'accueil', label: 'Accueil', icon: 'home' },
     { id: 'emploi', label: 'Emploi du temps', icon: 'calendar_today' },
+    { id: 'examens', label: 'Examens S4', icon: 'event_upcoming' },
     {
       id: 'annonces',
       label: 'Annonces',
@@ -33,6 +34,7 @@ export function Sidebar({
       badge: unreadAnnouncements > 0 ? unreadAnnouncements : undefined,
     },
     { id: 'notes', label: 'Notes & Moyennes', icon: 'school' },
+    { id: 'annuaire', label: 'Annuaire UGB', icon: 'contacts' },
   ];
 
   const managementItems: NavItemConfig[] = [

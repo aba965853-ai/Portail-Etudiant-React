@@ -8,6 +8,7 @@ import type {
 import type { EvaluatedThemeSchedule } from '../../utils/sunSchedule';
 import { SlotStatusBadge, SlotTypeBadge } from '../Badges';
 import { Icon } from '../Icon';
+import { StudentBadgeCard } from '../StudentBadgeCard';
 
 interface ProfilViewProps {
   themeMode: ThemeMode;
@@ -108,8 +109,11 @@ export function ProfilView({
   const isNormalDayOrder =
     evaluatedThemeSchedule.lightStartMinutes < evaluatedThemeSchedule.darkStartMinutes;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start animate-surface-enter">
-      <div className="lg:col-span-7 flex flex-col gap-gutter-xl">
+    <div className="flex flex-col gap-gutter-xl animate-surface-enter">
+      <StudentBadgeCard onNotify={onNotify} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+        <div className="lg:col-span-7 flex flex-col gap-gutter-xl">
         <section className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg">
           <div className="flex items-center gap-gutter-lg">
             <div className="w-14 h-14 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-headline text-headline-md shrink-0">
@@ -568,6 +572,7 @@ export function ProfilView({
           </button>
         </div>
       </section>
+      </div>
     </div>
   );
 }

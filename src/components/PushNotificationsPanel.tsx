@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { COURSE_OPTIONS } from '../data/seed';
 import type {
+  Announcement,
   BrowserNotificationPermission,
   DispatchedNotification,
   RoomChangeNotificationPrefs,
@@ -22,11 +23,17 @@ interface PushNotificationsPanelProps {
   onClose: () => void;
   prefs: RoomChangeNotificationPrefs;
   history: DispatchedNotification[];
+  announcements: Announcement[];
+  urgentUnreadCount: number;
   permission: BrowserNotificationPermission;
   onUpdatePrefs: (patch: NotificationPrefsPatch) => void;
   onRequestPermission: () => Promise<BrowserNotificationPermission>;
   onSendTest: () => void;
   onClearHistory: () => void;
+  onMarkNotificationRead: (id: string) => void;
+  onMarkAnnouncementRead: (id: string) => void;
+  onMarkAllNotificationsRead: () => void;
+  onNavigateToAlert?: (section: 'emploi' | 'annonces', query?: string) => void;
 }
 
 const LEAD_TIME_OPTIONS: Array<{
@@ -82,13 +89,19 @@ export function PushNotificationsPanel({
   onClose,
   prefs,
   history,
+  announcements,
+  urgentUnreadCount,
   permission,
   onUpdatePrefs,
   onRequestPermission,
   onSendTest,
   onClearHistory,
+  onMarkNotificationRead,
+  onMarkAnnouncementRead,
+  onMarkAllNotificationsRead,
+  onNavigateToAlert,
 }: PushNotificationsPanelProps) {
-  const [activeTab, setActiveTab] = useState<'config' | 'history'>('config');
+  const [activeTab, setActiveTab] = useState<'alerts' | 'config' | 'history'>('alerts');
   const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
@@ -103,6 +116,55 @@ export function PushNotificationsPanel({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const linkedAnnIds = new Set(
+    history
+      .map((n) => n.announcementId)
+      .filter((v): v is string => Boolean(v)),
+  );
+  const linkedSlotIds = new Set(
+    history.map((n) => n.slotId).filter((v): v is string => Boolean(v)),
+  );
+
+  const urgentHistoryItems = history
+    .filter((item) => item.urgent || item.status !== 'Maintenu' || item.kind === 'announcement')
+    .map((item) => ({
+      id: item.id,
+      source: 'notification' as const,
+      kind: item.kind ?? 'schedule',
+      status: item.status,
+      title: item.title,
+      body: item.body,
+      meta: item.channel,
+      sentAt: item.sentAt,
+      read: Boolean(item.read),
+      query: item.kind === 'announcement' ? item.title.replace(/^Urgent\s*:\s*/i, '') : item.courseCode,
+    }));
+
+  const unlinkedUrgentAnnouncements = announcements
+    .filter(
+      (a) =>
+        a.status === 'published' &&
+        a.priority === 'urgent' &&
+        !linkedAnnIds.has(a.id) &&
+        !(a.sourceSlotId && linkedSlotIds.has(a.sourceSlotId)),
+    )
+    .map((a) => ({
+      id: a.id,
+      source: 'announcement' as const,
+      kind: 'announcement' as const,
+      status: 'Salle modifiée' as const,
+      title: a.title,
+      body: a.body,
+      meta: `${a.author} • ${a.category}`,
+      sentAt: a.date,
+      read: !a.unread,
+      query: a.title,
+    }));
+
+  const alertItems = [...unlinkedUrgentAnnouncements, ...urgentHistoryItems].sort(
+    (a, b) => Number(a.read) - Number(b.read),
+  );
 
   const quietNow = isWithinQuietHours(prefs.quietHours);
 
@@ -183,10 +245,10 @@ export function PushNotificationsPanel({
             </div>
             <div className="min-w-0">
               <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                Notifications push
+                Notifications &amp; Alertes
               </h2>
               <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Alertes temps réel des changements de salles • UFR SAT
+                Annonces urgentes et changements de salles • UFR SAT
               </p>
             </div>
           </div>
@@ -205,42 +267,184 @@ export function PushNotificationsPanel({
           <div
             role="tablist"
             aria-label="Vues du panneau de notifications"
-            className="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+            className="grid grid-cols-3 gap-gutter-xs p-gutter-xs rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
           >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'alerts'}
+              onClick={() => setActiveTab('alerts')}
+              className={`inline-flex items-center justify-center gap-1 px-gutter-xs py-gutter-xs rounded-sm font-label text-label-md cursor-pointer whitespace-nowrap tabular-nums ${
+                activeTab === 'alerts'
+                  ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+              }`}
+            >
+              <Icon name="notifications_active" size={15} />
+              <span>Alertes</span>
+              {urgentUnreadCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-light-error text-white dark:bg-dark-error dark:text-dark-on-error font-label text-[10px] leading-none tabular-nums">
+                  {urgentUnreadCount > 9 ? '9+' : urgentUnreadCount}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'config'}
               onClick={() => setActiveTab('config')}
-              className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1 px-gutter-xs py-gutter-xs rounded-sm font-label text-label-md cursor-pointer whitespace-nowrap ${
                 activeTab === 'config'
                   ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary'
                   : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
               }`}
             >
-              <Icon name="tune" size={16} />
-              <span>Configuration</span>
+              <Icon name="tune" size={15} />
+              <span>Réglages</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'history'}
               onClick={() => setActiveTab('history')}
-              className={`inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md cursor-pointer whitespace-nowrap tabular-nums ${
+              className={`inline-flex items-center justify-center gap-1 px-gutter-xs py-gutter-xs rounded-sm font-label text-label-md cursor-pointer whitespace-nowrap tabular-nums ${
                 activeTab === 'history'
                   ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary'
                   : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
               }`}
             >
-              <Icon name="history" size={16} />
-              <span>Historique ({history.length})</span>
+              <Icon name="history" size={15} />
+              <span>Journal ({history.length})</span>
             </button>
           </div>
         </div>
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
-          {activeTab === 'config' ? (
+          {activeTab === 'alerts' ? (
+            <div className="flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between gap-gutter-sm flex-wrap">
+                <p className="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {urgentUnreadCount > 0
+                    ? `${urgentUnreadCount} alerte${urgentUnreadCount > 1 ? 's' : ''} urgente${urgentUnreadCount > 1 ? 's' : ''} non lue${urgentUnreadCount > 1 ? 's' : ''}`
+                    : 'Toutes les alertes urgentes sont lues'}
+                </p>
+                {urgentUnreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onMarkAllNotificationsRead}
+                    className="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    <Icon name="done_all" size={15} />
+                    <span>Tout marquer lu</span>
+                  </button>
+                )}
+              </div>
+
+              {alertItems.length === 0 ? (
+                <div className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-xl text-center flex flex-col items-center gap-gutter-sm">
+                  <Icon
+                    name="verified"
+                    size={28}
+                    className="text-success dark:text-[#6DD58C]"
+                  />
+                  <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                    Aucune alerte urgente en attente
+                  </p>
+                  <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Les changements de salles et annonces administratives urgentes apparaîtront ici.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-gutter-sm">
+                  {alertItems.map((item) => (
+                    <article
+                      key={`${item.source}-${item.id}`}
+                      className={`rounded-lg border p-gutter-md flex flex-col gap-gutter-xs transition-opacity ${
+                        item.read
+                          ? 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container opacity-75'
+                          : 'border-light-error/50 dark:border-dark-error/60 bg-light-surface-container-lowest dark:bg-dark-surface-container-high shadow-xs'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-gutter-sm flex-wrap">
+                        <div className="flex items-center gap-gutter-xs">
+                          {!item.read && (
+                            <span
+                              className="w-2 h-2 rounded-full bg-light-error dark:bg-dark-error shrink-0"
+                              aria-label="Non lue"
+                            />
+                          )}
+                          {item.kind === 'announcement' ? (
+                            <span className="status-pattern-error inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container font-label text-label-sm whitespace-nowrap">
+                              <Icon name="priority_high" size={13} className="pattern-icon" />
+                              <span>Urgent • Annonce</span>
+                            </span>
+                          ) : (
+                            <SlotStatusBadge status={item.status} />
+                          )}
+                        </div>
+                        <span className="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {item.sentAt}
+                        </span>
+                      </div>
+
+                      <h3 className="font-title text-label-lg text-light-on-surface dark:text-dark-on-surface">
+                        {item.title}
+                      </h3>
+                      <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {item.body}
+                      </p>
+
+                      <div className="flex items-center justify-between gap-gutter-sm pt-1 flex-wrap">
+                        <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {item.meta}
+                        </span>
+                        <div className="flex items-center gap-gutter-xs">
+                          {!item.read && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                item.source === 'notification'
+                                  ? onMarkNotificationRead(item.id)
+                                  : onMarkAnnouncementRead(item.id)
+                              }
+                              className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-container-highest cursor-pointer whitespace-nowrap"
+                            >
+                              <Icon name="check" size={13} />
+                              <span>Marquer lu</span>
+                            </button>
+                          )}
+                          {onNavigateToAlert && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!item.read) {
+                                  if (item.source === 'notification') {
+                                    onMarkNotificationRead(item.id);
+                                  } else {
+                                    onMarkAnnouncementRead(item.id);
+                                  }
+                                }
+                                onNavigateToAlert(
+                                  item.kind === 'announcement' ? 'annonces' : 'emploi',
+                                  item.query,
+                                );
+                                onClose();
+                              }}
+                              className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded-md bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer whitespace-nowrap"
+                            >
+                              <span>Voir</span>
+                              <Icon name="arrow_forward" size={13} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'config' ? (
             <>
               {/* Master Switch + Browser Permission */}
               <section className="rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container p-gutter-lg flex flex-col gap-gutter-md">

@@ -393,14 +393,18 @@ export function usePortalStore() {
       let dispatchedViaBrowser = false;
 
       if (shouldDispatch) {
+        const isUrgent = slotInput.status !== 'Maintenu' || roomActuallyChanged;
         if (quietActive) {
           dispatchedEntry = {
             id: `notif-${Date.now()}`,
             slotId,
+            kind: 'schedule',
             courseCode: slotInput.courseCode,
             title: notifTitle,
             body: notifBody,
             status: slotInput.status,
+            urgent: isUrgent,
+            read: false,
             channel: 'Différée (heures calmes)',
             sentAt: timestampLabel,
           };
@@ -417,10 +421,13 @@ export function usePortalStore() {
           dispatchedEntry = {
             id: `notif-${Date.now()}`,
             slotId,
+            kind: 'schedule',
             courseCode: slotInput.courseCode,
             title: notifTitle,
             body: notifBody,
             status: slotInput.status,
+            urgent: isUrgent,
+            read: false,
             channel: dispatchedViaBrowser ? 'Navigateur + App' : 'App en direct',
             sentAt: timestampLabel,
           };
@@ -548,21 +555,65 @@ export function usePortalStore() {
   );
 
   const markAnnouncementRead = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      announcements: prev.announcements.map((a) =>
-        a.id === id ? { ...a, unread: false } : a,
-      ),
-    }));
+    setState((prev) => {
+      const target = prev.announcements.find((a) => a.id === id);
+      return {
+        ...prev,
+        announcements: prev.announcements.map((a) =>
+          a.id === id ? { ...a, unread: false } : a,
+        ),
+        notificationHistory: prev.notificationHistory.map((n) =>
+          n.announcementId === id || (target?.sourceSlotId && n.slotId === target.sourceSlotId)
+            ? { ...n, read: true }
+            : n,
+        ),
+      };
+    });
   }, []);
 
   const markAllAnnouncementsRead = useCallback(() => {
     setState((prev) => ({
       ...prev,
       announcements: prev.announcements.map((a) => ({ ...a, unread: false })),
+      notificationHistory: prev.notificationHistory.map((n) => ({ ...n, read: true })),
     }));
     pushToast({
-      title: 'Annonces marquées comme lues',
+      title: 'Annonces et alertes marquées comme lues',
+      tone: 'info',
+    });
+  }, [pushToast]);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setState((prev) => {
+      const target = prev.notificationHistory.find((n) => n.id === id);
+      return {
+        ...prev,
+        notificationHistory: prev.notificationHistory.map((n) =>
+          n.id === id ? { ...n, read: true } : n,
+        ),
+        announcements: prev.announcements.map((a) => {
+          if (target?.announcementId && a.id === target.announcementId) {
+            return { ...a, unread: false };
+          }
+          if (target?.slotId && a.sourceSlotId === target.slotId) {
+            return { ...a, unread: false };
+          }
+          return a;
+        }),
+      };
+    });
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notificationHistory: prev.notificationHistory.map((n) => ({ ...n, read: true })),
+      announcements: prev.announcements.map((a) =>
+        a.priority === 'urgent' ? { ...a, unread: false } : a,
+      ),
+    }));
+    pushToast({
+      title: 'Toutes les alertes urgentes sont lues',
       tone: 'info',
     });
   }, [pushToast]);
@@ -571,14 +622,17 @@ export function usePortalStore() {
     (
       payload: Pick<Announcement, 'title' | 'body' | 'category' | 'author'> & {
         publishNow?: boolean;
+        priority?: 'normal' | 'urgent';
       },
     ) => {
       const now = `À l'instant • ${new Date().toLocaleTimeString('fr-FR', {
         hour: '2-digit',
         minute: '2-digit',
       })}`;
+      const isUrgent = payload.priority === 'urgent';
+      const annId = `ann-${Date.now()}`;
       const newAnn: Announcement = {
-        id: `ann-${Date.now()}`,
+        id: annId,
         title: payload.title,
         body: payload.body,
         category: payload.category,
@@ -586,20 +640,71 @@ export function usePortalStore() {
         date: now,
         status: payload.publishNow ? 'published' : 'pending',
         unread: Boolean(payload.publishNow),
-        priority: 'normal',
+        priority: isUrgent ? 'urgent' : 'normal',
       };
+
+      let urgentEntry: DispatchedNotification | null = null;
+      if (payload.publishNow && isUrgent) {
+        const prefs = state.notificationPrefs;
+        const quietActive = isWithinQuietHours(prefs.quietHours);
+        let browserSent = false;
+        if (prefs.enabled && !quietActive) {
+          if (prefs.channels.browserPush && notificationPermission === 'granted') {
+            browserSent = dispatchBrowserNotification(
+              `Urgent (${payload.category}) : ${payload.title}`,
+              payload.body,
+            );
+          }
+          if (prefs.channels.sound) {
+            playNotificationChime();
+          }
+          if (prefs.channels.vibration) {
+            triggerDeviceVibration();
+          }
+        }
+        urgentEntry = {
+          id: `notif-ann-${Date.now()}`,
+          announcementId: annId,
+          kind: 'announcement',
+          courseCode: payload.category.toUpperCase(),
+          title: `Urgent : ${payload.title}`,
+          body: `${payload.author} — ${payload.body}`,
+          status: 'Salle modifiée',
+          urgent: true,
+          read: false,
+          channel: quietActive
+            ? 'Différée (heures calmes)'
+            : browserSent
+              ? 'Navigateur + App'
+              : 'App en direct',
+          sentAt: now,
+        };
+      }
+
       setState((prev) => ({
         ...prev,
         announcements: [newAnn, ...prev.announcements],
+        notificationHistory: urgentEntry
+          ? [urgentEntry, ...prev.notificationHistory].slice(0, 20)
+          : prev.notificationHistory,
       }));
       recordDataMutation();
       pushToast({
-        title: payload.publishNow ? 'Annonce publiée' : 'Annonce soumise à modération',
+        title: payload.publishNow
+          ? isUrgent
+            ? 'Alerte urgente publiée et notifiée'
+            : 'Annonce publiée'
+          : 'Annonce soumise à modération',
         description: payload.title,
-        tone: 'success',
+        tone: isUrgent && payload.publishNow ? 'warning' : 'success',
       });
     },
-    [pushToast, recordDataMutation],
+    [
+      state.notificationPrefs,
+      notificationPermission,
+      pushToast,
+      recordDataMutation,
+    ],
   );
 
   const moderateAnnouncement = useCallback(
@@ -804,10 +909,13 @@ export function usePortalStore() {
 
     const testEntry: DispatchedNotification = {
       id: `notif-test-${Date.now()}`,
+      kind: 'test',
       courseCode: 'INF-201',
       title,
       body,
       status: 'Salle modifiée',
+      urgent: true,
+      read: false,
       channel: browserSent ? 'Navigateur + App' : 'Test',
       sentAt: timestampLabel,
     };
@@ -861,10 +969,36 @@ export function usePortalStore() {
     (a) => a.status === 'published' && a.unread,
   ).length;
 
+  const urgentUnreadCount = useMemo(() => {
+    const linkedAnnIds = new Set(
+      state.notificationHistory
+        .map((n) => n.announcementId)
+        .filter((v): v is string => Boolean(v)),
+    );
+    const linkedSlotIds = new Set(
+      state.notificationHistory
+        .map((n) => n.slotId)
+        .filter((v): v is string => Boolean(v)),
+    );
+    const unreadNotifs = state.notificationHistory.filter(
+      (n) => !n.read && (n.urgent || n.status !== 'Maintenu' || n.kind === 'announcement'),
+    ).length;
+    const unlinkedUrgentAnnouncements = state.announcements.filter(
+      (a) =>
+        a.status === 'published' &&
+        a.priority === 'urgent' &&
+        a.unread &&
+        !linkedAnnIds.has(a.id) &&
+        !(a.sourceSlotId && linkedSlotIds.has(a.sourceSlotId)),
+    ).length;
+    return unreadNotifs + unlinkedUrgentAnnouncements;
+  }, [state.notificationHistory, state.announcements]);
+
   return {
     state,
     toasts,
     unreadCount,
+    urgentUnreadCount,
     systemPrefersDark,
     isDark,
     evaluatedThemeSchedule,
@@ -887,6 +1021,8 @@ export function usePortalStore() {
     deleteSlot,
     markAnnouncementRead,
     markAllAnnouncementsRead,
+    markNotificationRead,
+    markAllNotificationsRead,
     submitAnnouncement,
     moderateAnnouncement,
     updateDelegateStatus,

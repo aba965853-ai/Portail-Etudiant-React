@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   COURSE_OPTIONS,
   DAY_ABBR,
   DAYS_OF_WEEK,
+  INITIAL_FINAL_EXAMS,
   ROOM_LOCATIONS,
 } from '../../data/seed';
 import type {
   AdminTab,
   Announcement,
   DayOfWeek,
+  FinalExam,
   NavSection,
   ScheduleSlot,
   StudentGrade,
@@ -30,6 +32,45 @@ interface AccueilViewProps {
 
 type RoomFilter = 'all' | 'changed' | 'lab';
 
+const MONTHS_FR = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
+const WEEKDAYS_FR = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function getExamBounds(exam: FinalExam): { start: Date; end: Date } {
+  const [y, m, d] = exam.dateIso.split('-').map(Number);
+  const [sh, sm] = exam.startTime.split(':').map(Number);
+  const [eh, em] = exam.endTime.split(':').map(Number);
+  return {
+    start: new Date(y, m - 1, d, sh, sm, 0, 0),
+    end: new Date(y, m - 1, d, eh, em, 0, 0),
+  };
+}
+
+function getCountdownParts(ms: number) {
+  const totalSeconds = Math.floor(Math.max(0, ms) / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return { days, hours, minutes, seconds };
+}
+
 export function AccueilView({
   slots,
   announcements,
@@ -42,6 +83,29 @@ export function AccueilView({
 }: AccueilViewProps) {
   const [courseDayFilter, setCourseDayFilter] = useState<'all' | DayOfWeek>('all');
   const [roomFilter, setRoomFilter] = useState<RoomFilter>('all');
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timerId = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timerId);
+  }, []);
+
+  const upcomingExams = useMemo(() => {
+    const nowMs = now.getTime();
+    return INITIAL_FINAL_EXAMS.map((exam) => ({ exam, ...getExamBounds(exam) }))
+      .filter((entry) => entry.end.getTime() > nowMs)
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+  }, [now]);
+
+  const nextExamEntry = upcomingExams[0] ?? null;
+  const followingExamEntry = upcomingExams[1] ?? null;
+  const nextExamOngoing =
+    nextExamEntry !== null &&
+    now.getTime() >= nextExamEntry.start.getTime() &&
+    now.getTime() < nextExamEntry.end.getTime();
+  const nextExamCountdown = nextExamEntry
+    ? getCountdownParts(nextExamEntry.start.getTime() - now.getTime())
+    : null;
 
   const activeSlots = useMemo(
     () => slots.filter((s) => s.status !== 'Annulé'),
@@ -176,6 +240,153 @@ export function AccueilView({
 
   return (
     <div className="flex flex-col gap-gutter-xl animate-surface-enter">
+      {/* Prominent Next Examination Countdown Widget */}
+      {nextExamEntry && nextExamCountdown ? (
+        <section
+          aria-label="Compte à rebours du prochain examen"
+          className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-2 border-light-primary/35 dark:border-dark-primary/40 rounded-lg p-gutter-xl flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-xl"
+        >
+          <div className="flex flex-col gap-gutter-sm min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-gutter-xs">
+              <span className="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-sm whitespace-nowrap">
+                <Icon
+                  name={nextExamOngoing ? 'play_circle' : 'timer'}
+                  size={14}
+                />
+                <span>
+                  {nextExamOngoing
+                    ? 'Examen en cours'
+                    : 'Prochaine session d’examen • S4'}
+                </span>
+              </span>
+              <span className="font-mono text-label-md text-light-primary dark:text-dark-primary tabular-nums">
+                {nextExamEntry.exam.courseCode} • ×{nextExamEntry.exam.credits}
+              </span>
+              <span className="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm whitespace-nowrap">
+                {nextExamEntry.exam.examType}
+              </span>
+              {nextExamEntry.exam.status === 'Salle modifiée' && (
+                <span className="status-pattern-warning inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm whitespace-nowrap">
+                  <Icon name="swap_horiz" size={13} className="pattern-icon" />
+                  <span>Salle modifiée</span>
+                </span>
+              )}
+            </div>
+
+            <h2 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+              {nextExamEntry.exam.title}
+            </h2>
+
+            <div className="flex flex-wrap items-center gap-x-gutter-lg gap-y-gutter-xs font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Icon
+                  name="event"
+                  size={16}
+                  className="text-light-primary dark:text-dark-primary"
+                />
+                <span>
+                  {WEEKDAYS_FR[nextExamEntry.start.getDay()]}{' '}
+                  {pad2(nextExamEntry.start.getDate())}{' '}
+                  {MONTHS_FR[nextExamEntry.start.getMonth()]}{' '}
+                  {nextExamEntry.start.getFullYear()} •{' '}
+                  {nextExamEntry.exam.startTime} – {nextExamEntry.exam.endTime}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Icon
+                  name="location_on"
+                  size={16}
+                  className="text-light-primary dark:text-dark-primary"
+                />
+                <strong className="text-light-on-surface dark:text-dark-on-surface">
+                  {nextExamEntry.exam.room}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="person" size={16} />
+                <span>{nextExamEntry.exam.professor}</span>
+              </span>
+            </div>
+
+            {followingExamEntry && (
+              <p className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                Ensuite :{' '}
+                <strong className="text-light-on-surface dark:text-dark-on-surface">
+                  {followingExamEntry.exam.courseCode}
+                </strong>{' '}
+                — {WEEKDAYS_FR[followingExamEntry.start.getDay()]}{' '}
+                {pad2(followingExamEntry.start.getDate())}{' '}
+                {MONTHS_FR[followingExamEntry.start.getMonth()]} ({followingExamEntry.exam.room})
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col items-start lg:items-end gap-gutter-md shrink-0">
+            {nextExamOngoing ? (
+              <div className="rounded-lg bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container px-gutter-lg py-gutter-md font-headline text-title-lg">
+                Épreuve en cours
+              </div>
+            ) : (
+              <div
+                role="timer"
+                aria-live="off"
+                aria-label={`Temps restant : ${nextExamCountdown.days} jours, ${nextExamCountdown.hours} heures, ${nextExamCountdown.minutes} minutes, ${nextExamCountdown.seconds} secondes`}
+                className="grid grid-cols-4 gap-gutter-xs"
+              >
+                {[
+                  { value: pad2(nextExamCountdown.days), label: 'Jours' },
+                  { value: pad2(nextExamCountdown.hours), label: 'Heures' },
+                  { value: pad2(nextExamCountdown.minutes), label: 'Min' },
+                  { value: pad2(nextExamCountdown.seconds), label: 'Sec' },
+                ].map((unit) => (
+                  <div
+                    key={unit.label}
+                    className="min-w-[60px] rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm py-gutter-sm text-center"
+                  >
+                    <p className="font-mono text-headline-lg text-light-primary dark:text-dark-primary leading-none tabular-nums">
+                      {unit.value}
+                    </p>
+                    <p className="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+                      {unit.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate('examens')}
+              className="inline-flex items-center gap-gutter-xs rounded-md bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary px-gutter-md py-gutter-xs font-label text-label-md hover:bg-light-on-primary-container dark:hover:bg-[#ffcbc6] cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary"
+            >
+              <Icon name="event_upcoming" size={16} />
+              <span>Calendrier des examens</span>
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-sm">
+            <Icon name="verified" size={24} className="text-success dark:text-[#7CD99A]" />
+            <div>
+              <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">
+                Toutes les épreuves S4 sont terminées
+              </h2>
+              <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Consultez votre relevé officiel ou le calendrier des examens.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('examens')}
+            className="font-label text-label-md text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
+          >
+            Voir le calendrier
+          </button>
+        </section>
+      )}
+
       {/* Top KPI Summary Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
         <article className="h-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-xs">

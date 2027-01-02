@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_ABBR } from '../data/seed';
-import type { Announcement, ScheduleSlot } from '../data/types';
+import type {
+  Announcement,
+  DirectoryMember,
+  FinalExam,
+  ScheduleSlot,
+} from '../data/types';
 import { SlotStatusBadge } from './Badges';
 import { Icon } from './Icon';
 
 interface GlobalSearchProps {
   slots: ScheduleSlot[];
   announcements: Announcement[];
+  directory?: DirectoryMember[];
+  exams?: FinalExam[];
   onSelectCourse: (query: string) => void;
   onSelectAnnouncement: (query: string) => void;
+  onSelectMember?: (query: string) => void;
+  onSelectExam?: (query: string) => void;
 }
 
 const QUICK_KEYWORDS = [
@@ -32,8 +41,12 @@ function normalizeText(value: string): string {
 export function GlobalSearch({
   slots,
   announcements,
+  directory = [],
+  exams = [],
   onSelectCourse,
   onSelectAnnouncement,
+  onSelectMember,
+  onSelectExam,
 }: GlobalSearchProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -95,7 +108,36 @@ export function GlobalSearch({
       .slice(0, 5);
   }, [announcements, normalizedQuery]);
 
-  const totalMatches = matchedSlots.length + matchedAnnouncements.length;
+  const matchedMembers = useMemo(() => {
+    if (!directory.length) return [];
+    if (!normalizedQuery) return directory.slice(0, 2);
+    return directory
+      .filter((m) => {
+        const hay = normalizeText(
+          `${m.fullName} ${m.role} ${m.title} ${m.department} ${m.email} ${m.phone} ${m.officeOrGroup} ${m.matriculeOrId ?? ''} ${m.courses?.join(' ') ?? ''}`,
+        );
+        return hay.includes(normalizedQuery);
+      })
+      .slice(0, 4);
+  }, [directory, normalizedQuery]);
+
+  const matchedExams = useMemo(() => {
+    if (!exams.length || !normalizedQuery) return [];
+    return exams
+      .filter((e) => {
+        const hay = normalizeText(
+          `${e.courseCode} ${e.title} ${e.ue} ${e.room} ${e.building} ${e.professor} ${e.examType} ${e.status}`,
+        );
+        return hay.includes(normalizedQuery);
+      })
+      .slice(0, 4);
+  }, [exams, normalizedQuery]);
+
+  const totalMatches =
+    matchedSlots.length +
+    matchedAnnouncements.length +
+    matchedMembers.length +
+    matchedExams.length;
 
   return (
     <div ref={containerRef} className="relative w-full max-w-[340px] xl:max-w-[380px]">
@@ -114,8 +156,8 @@ export function GlobalSearch({
             setQuery(e.target.value);
             setOpen(true);
           }}
-          placeholder="Rechercher un cours, salle, annonce..."
-          aria-label="Recherche globale cours et annonces"
+          placeholder="Rechercher cours, annonce, contact..."
+          aria-label="Recherche globale cours, annonces et annuaire UGB"
           className="w-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low pl-9 pr-14 py-1.5 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus-visible:outline-2 focus-visible:outline-light-primary"
         />
         {query ? (
@@ -270,6 +312,92 @@ export function GlobalSearch({
                         <p className="font-title text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
                           {ann.title}
                         </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {matchedMembers.length > 0 && onSelectMember && (
+                  <div className="flex flex-col gap-gutter-xs">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Annuaire UGB
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectMember(query.trim());
+                          setOpen(false);
+                        }}
+                        className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
+                      >
+                        Voir dans l’annuaire
+                      </button>
+                    </div>
+                    {matchedMembers.map((member) => (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectMember(query.trim() || member.fullName);
+                          setOpen(false);
+                        }}
+                        className="w-full text-left rounded-md px-gutter-sm py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between gap-gutter-sm cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-title text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                            {member.fullName}
+                          </p>
+                          <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                            {member.title} • {member.officeOrGroup}
+                          </p>
+                        </div>
+                        <span className="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container dark:bg-dark-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm whitespace-nowrap shrink-0">
+                          {member.role}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {matchedExams.length > 0 && onSelectExam && (
+                  <div className="flex flex-col gap-gutter-xs">
+                    <div className="flex items-center justify-between px-1">
+                      <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        Examens finaux S4
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectExam(query.trim());
+                          setOpen(false);
+                        }}
+                        className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline cursor-pointer"
+                      >
+                        Voir le calendrier
+                      </button>
+                    </div>
+                    {matchedExams.map((exam) => (
+                      <button
+                        key={exam.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectExam(query.trim() || exam.courseCode);
+                          setOpen(false);
+                        }}
+                        className="w-full text-left rounded-md px-gutter-sm py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between gap-gutter-sm cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-title text-label-lg text-light-on-surface dark:text-dark-on-surface truncate">
+                            {exam.courseCode} • {exam.title}
+                          </p>
+                          <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate tabular-nums">
+                            {exam.dateIso} • {exam.startTime}–{exam.endTime} • {exam.room}
+                          </p>
+                        </div>
+                        <span className="px-gutter-sm py-0.5 rounded-full bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container font-label text-label-sm whitespace-nowrap shrink-0">
+                          {exam.examType}
+                        </span>
                       </button>
                     ))}
                   </div>
